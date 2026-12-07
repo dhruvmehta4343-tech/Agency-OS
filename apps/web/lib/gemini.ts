@@ -12,6 +12,13 @@ export class GeminiConfigError extends Error {
   }
 }
 
+export class GeminiQuotaError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GeminiQuotaError";
+  }
+}
+
 export interface GeminiFunctionTool {
   type: "function";
   name: string;
@@ -42,10 +49,146 @@ export type ToolExecutor = (
   args: Record<string, unknown>,
 ) => Promise<ToolExecutionOutcome>;
 
+export const GEMINI_TEXT_FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-latest",
+  "gemini-3.8-flash",
+  "gemma-4-31b-it",
+] as const;
+
+export const GEMINI_TOOL_FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-latest",
+  "gemini-3.8-flash",
+] as const;
+
+export const GEMINI_IMAGE_FALLBACK_MODELS = [
+  "gemini-3.1-flash-lite-image",
+  "gemini-3.1-flash-image",
+] as const;
+
+// In-memory cooldown for quota-exhausted models so warm serverless instances skip straight to healthy models
+const modelCooldownUntil = new Map<string, number>();
+const QUOTA_COOLDOWN_MS = 15 * 60 * 1000;
+
 export function getGeminiModelName(): string {
-  // Default to gemini-3.8-flash per gemini-api-dev guidelines (superseding deprecated gemini-2.5-flash),
-  // while permitting deployment override via GEMINI_MODEL.
-  return process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+  // Default to high-quota gemini-3.5-flash-lite, while permitting deployment override via GEMINI_MODEL.
+  return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+}
+
+function buildOrderedCandidates(
+  preferred: string | undefined,
+  fallbacks: readonly string[],
+): string[] {
+  const unique = Array.from(
+    new Set(
+      [preferred?.trim(), ...fallbacks].filter(
+        (m): m is string => Boolean(m && m.length > 0),
+      ),
+    ),
+  );
+  const now = Date.now();
+  const ready: string[] = [];
+  const cooled: string[] = [];
+  for (const model of unique) {
+    const until = modelCooldownUntil.get(model) ?? 0;
+    if (until > now) {
+      cooled.push(model);
+    } else {
+      ready.push(model);
+    }
+  }
+  return [...ready, ...cooled];
+}
+
+export function isQuotaOrRateLimitError(err: unknown): boolean {
+  const record = err as { status?: number; message?: string } | null;
+  if (record?.status === 429) return true;
+  const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+  return (
+    msg.includes("429") ||
+    msg.includes("rate limit") ||
+    msg.includes("resource_exhausted") ||
+    msg.includes("quota")
+  );
+}
+
+function isFailoverEligibleError(err: unknown): boolean {
+  if (isQuotaOrRateLimitError(err)) return true;
+  const record = err as { status?: number } | null;
+  if (record?.status === 404 || record?.status === 503) return true;
+  const msg = (err instanceof Error ? err.message : String(err ?? "")).toLowerCase();
+  return (
+    msg.includes("not found") ||
+    msg.includes("does not exist") ||
+    msg.includes("unavailable") ||
+    msg.includes("overloaded") ||
+    msg.includes("not supported")
+  );
+}
+
+export interface GeminiInteractionParams {
+  input: string | Array<Record<string, unknown>>;
+  system_instruction?: string;
+  tools?: GeminiFunctionTool[];
+  previous_interaction_id?: string;
+  store?: boolean;
+}
+
+export interface GeminiInteractionResponse {
+  id: string;
+  output_text?: string | null;
+  output_image?: { data?: string; mime_type?: string } | null;
+  steps?: unknown[];
+}
+
+export async function createGeminiInteractionWithFallback({
+  client = getGenAIClient(),
+  preferredModel,
+  fallbacks = GEMINI_TEXT_FALLBACK_MODELS,
+  params,
+}: {
+  client?: GoogleGenAI;
+  preferredModel?: string;
+  fallbacks?: readonly string[];
+  params: GeminiInteractionParams;
+}): Promise<{ interaction: GeminiInteractionResponse; model: string }> {
+  const candidates = buildOrderedCandidates(
+    preferredModel ?? getGeminiModelName(),
+    fallbacks,
+  );
+
+  let lastError: unknown;
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    try {
+      const requestBody = {
+        ...params,
+        model,
+      } as unknown as Parameters<GoogleGenAI["interactions"]["create"]>[0];
+      const interaction = (await client.interactions.create(
+        requestBody,
+      )) as unknown as GeminiInteractionResponse;
+      return { interaction, model };
+    } catch (err) {
+      lastError = err;
+      if (isQuotaOrRateLimitError(err)) {
+        modelCooldownUntil.set(model, Date.now() + QUOTA_COOLDOWN_MS);
+      }
+      if (!isFailoverEligibleError(err) || i === candidates.length - 1) {
+        if (isQuotaOrRateLimitError(err)) {
+          throw new GeminiQuotaError(
+            "AI free-tier rate limit reached across available Gemini models. Please try again in a few minutes or add billing in Google AI Studio.",
+          );
+        }
+        throw err;
+      }
+    }
+  }
+
+  throw lastError;
 }
 
 export function getGenAIClient(): GoogleGenAI {
@@ -172,8 +315,8 @@ function extractFunctionCalls(steps: unknown[] | undefined): ExtractedFunctionCa
   return calls;
 }
 
-function extractOutputText(interaction: {
-  output_text?: string;
+export function extractOutputText(interaction: {
+  output_text?: string | null;
   steps?: unknown[];
 }): string {
   if (typeof interaction.output_text === "string" && interaction.output_text.trim()) {
@@ -229,13 +372,23 @@ export async function runGeminiToolLoop({
   const executedToolCalls: ExecutedToolCall[] = [];
   let mutated = false;
 
-  let interaction = await client.interactions.create({
-    model,
-    system_instruction: systemInstruction,
-    tools,
-    input: formatConversationInput(history, userMessage),
-    store: true,
-  });
+  const { interaction: initialInteraction, model: resolvedModel } =
+    await createGeminiInteractionWithFallback({
+      client,
+      preferredModel: model,
+      fallbacks:
+        tools.length > 0
+          ? GEMINI_TOOL_FALLBACK_MODELS
+          : GEMINI_TEXT_FALLBACK_MODELS,
+      params: {
+        system_instruction: systemInstruction,
+        tools,
+        input: formatConversationInput(history, userMessage),
+        store: true,
+      },
+    });
+  let interaction = initialInteraction;
+  const activeModel = resolvedModel;
 
   for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
     const calls = extractFunctionCalls(interaction.steps);
@@ -285,7 +438,7 @@ export async function runGeminiToolLoop({
     );
 
     interaction = await client.interactions.create({
-      model,
+      model: activeModel,
       system_instruction: systemInstruction,
       tools,
       previous_interaction_id: interaction.id,
@@ -302,6 +455,6 @@ export async function runGeminiToolLoop({
     replyText,
     toolCalls: executedToolCalls,
     mutated,
-    model,
+    model: activeModel,
   };
 }

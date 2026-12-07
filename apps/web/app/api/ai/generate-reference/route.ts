@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
-import { GeminiConfigError, getGenAIClient } from "@/lib/gemini";
+import {
+  GEMINI_IMAGE_FALLBACK_MODELS,
+  GeminiConfigError,
+  GeminiQuotaError,
+  createGeminiInteractionWithFallback,
+} from "@/lib/gemini";
 import { parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 
@@ -74,15 +79,16 @@ export async function POST(request: NextRequest) {
       .filter(Boolean)
       .join("\n");
 
-    const genai = getGenAIClient();
-    const imageModel =
-      process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-image";
-
-    const interaction = await genai.interactions.create({
-      model: imageModel,
-      input: visualPrompt,
-      store: false,
-    });
+    const { interaction, model: imageModel } =
+      await createGeminiInteractionWithFallback({
+        preferredModel:
+          process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-lite-image",
+        fallbacks: GEMINI_IMAGE_FALLBACK_MODELS,
+        params: {
+          input: visualPrompt,
+          store: false,
+        },
+      });
 
     let imageData = interaction.output_image?.data;
     let mimeType = interaction.output_image?.mime_type || "image/png";
@@ -129,6 +135,9 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof GeminiConfigError) {
       return NextResponse.json({ error: err.message }, { status: 503 });
+    }
+    if (err instanceof GeminiQuotaError) {
+      return NextResponse.json({ error: err.message }, { status: 429 });
     }
     const message =
       err instanceof Error ? err.message : "Failed to generate AI visual reference.";

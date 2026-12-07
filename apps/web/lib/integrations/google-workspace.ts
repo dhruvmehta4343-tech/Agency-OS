@@ -1,4 +1,7 @@
-import { getGenAIClient, getGeminiModelName } from "@/lib/gemini";
+import {
+  createGeminiInteractionWithFallback,
+  extractOutputText,
+} from "@/lib/gemini";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { BrandIntegration, ContentItem, Report } from "@/types/database";
@@ -538,14 +541,15 @@ export async function sendReportEmailDigest({
 
   let aiSummary = report.summary || "";
   try {
-    const genai = getGenAIClient();
-    const interaction = await genai.interactions.create({
-      model: getGeminiModelName(),
-      input: `Summarize this ${brandName} report in 4 crisp bullet points for a client email digest:\n\nTitle: ${report.title}\n\n${report.content_markdown.slice(0, 3000)}`,
-      store: false,
+    const { interaction } = await createGeminiInteractionWithFallback({
+      params: {
+        input: `Summarize this ${brandName} report in 4 crisp bullet points for a client email digest:\n\nTitle: ${report.title}\n\n${report.content_markdown.slice(0, 3000)}`,
+        store: false,
+      },
     });
-    if (interaction.output_text?.trim()) {
-      aiSummary = interaction.output_text.trim();
+    const text = extractOutputText(interaction);
+    if (text) {
+      aiSummary = text;
     }
   } catch {
     // Fallback cleanly to report summary if Gemini is temporarily unavailable

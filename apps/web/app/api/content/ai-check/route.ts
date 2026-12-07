@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
-import { getGenAIClient, getGeminiModelName } from "@/lib/gemini";
+import {
+  GeminiConfigError,
+  GeminiQuotaError,
+  createGeminiInteractionWithFallback,
+  extractOutputText,
+} from "@/lib/gemini";
 import { getBrandDocsCached, parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import type { Brand } from "@/types/database";
@@ -87,20 +92,21 @@ export async function POST(request: NextRequest) {
   ].join("\n");
 
   try {
-    const genai = getGenAIClient();
-    const interaction = await genai.interactions.create({
-      model: getGeminiModelName(),
-      input: prompt,
-      store: false,
+    const { interaction } = await createGeminiInteractionWithFallback({
+      params: {
+        input: prompt,
+        store: false,
+      },
     });
 
-    const rawText = (interaction.output_text ?? "").trim();
+    const rawText = extractOutputText(interaction).trim();
     const cleanedJson = rawText
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/```$/i, "")
       .trim();
+    const jsonBlock = cleanedJson.match(/\{[\s\S]*\}/)?.[0] ?? cleanedJson;
 
-    const parsed = JSON.parse(cleanedJson) as {
+    const parsed = JSON.parse(jsonBlock) as {
       summary?: string;
       grammarFixes?: string[];
       factChecks?: string[];
@@ -121,6 +127,12 @@ export async function POST(request: NextRequest) {
       suggestions: parsed.suggestions ?? {},
     });
   } catch (err) {
+    if (err instanceof GeminiConfigError) {
+      return NextResponse.json({ error: err.message }, { status: 503 });
+    }
+    if (err instanceof GeminiQuotaError) {
+      return NextResponse.json({ error: err.message }, { status: 429 });
+    }
     const message =
       err instanceof Error ? err.message : "AI script check failed.";
     return NextResponse.json({ error: message }, { status: 500 });
