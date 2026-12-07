@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  ExternalLink,
   FolderOpen,
   Loader2,
   Mail,
@@ -38,6 +39,8 @@ export function IntegrationsConsole({
   const gConfig = (googleIntegration?.config ?? {}) as {
     calendar_id?: string;
     drive_root_folder_id?: string;
+    drive_root_folder_url?: string;
+    drive_platform_folder_url?: string;
     notification_emails?: string[];
     auto_sync_calendar?: boolean;
     auto_email_reports?: boolean;
@@ -51,6 +54,9 @@ export function IntegrationsConsole({
   );
   const [driveRootFolderId, setDriveRootFolderId] = useState(
     gConfig.drive_root_folder_id ?? "",
+  );
+  const [brandDriveUrl, setBrandDriveUrl] = useState(
+    gConfig.drive_root_folder_url ?? "",
   );
   const [notificationEmails, setNotificationEmails] = useState(
     (gConfig.notification_emails ?? []).join(", "),
@@ -73,6 +79,7 @@ export function IntegrationsConsole({
     flashError ?? null,
   );
   const [isSyncingMeta, setIsSyncingMeta] = useState(false);
+  const [isSettingUpDrive, setIsSettingUpDrive] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function handleSaveGoogleConfig() {
@@ -120,6 +127,37 @@ export function IntegrationsConsole({
       setMetaAccessToken("");
       setStatusNotice("Saved Meta Instagram integration settings.");
     });
+  }
+
+  async function handleSetupDriveFolder() {
+    setErrorNotice(null);
+    setStatusNotice(null);
+    setIsSettingUpDrive(true);
+    try {
+      const res = await fetch("/api/integrations/google/setup-platform-drive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brandSlug }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        brandFolderId?: string;
+        brandFolderUrl?: string;
+        error?: string;
+      } | null;
+      if (!res.ok) {
+        setErrorNotice(data?.error ?? "Failed setting up TAThouse Drive folder.");
+        return;
+      }
+      if (data?.brandFolderId) setDriveRootFolderId(data.brandFolderId);
+      if (data?.brandFolderUrl) setBrandDriveUrl(data.brandFolderUrl);
+      setStatusNotice(
+        `Google Drive folder ready: TAThouse / ${brandName}`,
+      );
+    } catch {
+      setErrorNotice("Network error setting up Google Drive folder.");
+    } finally {
+      setIsSettingUpDrive(false);
+    }
   }
 
   async function handleSyncMetaNow() {
@@ -240,15 +278,28 @@ export function IntegrationsConsole({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1 inline-flex items-center gap-1.5">
-                <FolderOpen className="h-3.5 w-3.5 text-sky-600" />
-                Google Drive Root Folder ID (optional)
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-medium text-slate-700 inline-flex items-center gap-1.5">
+                  <FolderOpen className="h-3.5 w-3.5 text-sky-600" />
+                  Google Drive Brand Folder (TAThouse / {brandName})
+                </label>
+                {brandDriveUrl && (
+                  <a
+                    href={brandDriveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-700 hover:text-sky-600"
+                  >
+                    Open Folder
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
               <input
                 type="text"
                 value={driveRootFolderId}
                 onChange={(e) => setDriveRootFolderId(e.target.value)}
-                placeholder="e.g. 1AbCdefGhIjKlMnOpQrStUvWxYz"
+                placeholder="Auto-created inside TAThouse/<Brand> upon Google connect"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -289,7 +340,21 @@ export function IntegrationsConsole({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex justify-end">
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={isSettingUpDrive || googleIntegration?.status !== "connected"}
+              onClick={handleSetupDriveFolder}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {isSettingUpDrive ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FolderOpen className="h-3.5 w-3.5 text-sky-600" />
+              )}
+              Setup TAThouse/{brandName} Drive Folder
+            </button>
+
             <button
               type="button"
               disabled={isPending}
