@@ -19,7 +19,7 @@ export const PIPELINE_STAGES: StageMeta[] = [
   {
     value: "drafting",
     label: "Drafting",
-    description: "Scriptwriting & Hinglish caption drafting",
+    description: "Scriptwriting & caption drafting",
     badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
     dotClass: "bg-amber-500",
   },
