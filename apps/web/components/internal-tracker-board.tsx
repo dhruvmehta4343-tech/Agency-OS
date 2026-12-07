@@ -1697,7 +1697,7 @@ function ContentFormModal({
                   type="button"
                   disabled={isGeneratingAi}
                   onClick={handleGenerateAiReference}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:opacity-50 shrink-0"
                 >
                   {isGeneratingAi ? (
                     <>
@@ -1769,7 +1769,7 @@ function ContentFormModal({
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                Editing & Delivery Links (Google Drive)
+                Editing &amp; Delivery Links (Google Drive)
               </h3>
               {status === "editing" && (
                 <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
