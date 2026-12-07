@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { parseBrandAISettings } from "@/lib/settings";
 import type { Brand, BrandDoc, ChatPortal, ChatRole } from "@/types/database";
 
 const MAX_TOOL_ITERATIONS = 6;
@@ -68,6 +69,7 @@ export function buildBrandSystemPrompt({
 }): string {
   const todayIso = new Date().toISOString().slice(0, 10);
   const isBetterNutrition = brand.slug === "better-nutrition";
+  const aiSettings = parseBrandAISettings(brand.settings);
 
   const docsSummary =
     brandDocs.length > 0
@@ -84,8 +86,7 @@ export function buildBrandSystemPrompt({
     ? `
 BRAND GUARDRAILS FOR BETTER NUTRITION (STRICT):
 1. Always describe Better Nutrition products as naturally biofortified at the seed/soil level and XRF lab-verified.
-2. NEVER claim or imply products are "artificially fortified", "chemically enriched", or "sprayed with nutrients".
-3. When writing Hinglish short-form captions or Reel frame copy: keep text lowercase (capitalizing only key nouns/brand terms if needed), strip trailing punctuation, and break copy into punchy 2-5 word frames.`
+2. NEVER claim or imply products are "artificially fortified", "chemically enriched", or "sprayed with nutrients".`
     : "";
 
   const portalRoleSection =
@@ -103,11 +104,19 @@ You are the Client Brand Partner Assistant for ${brand.name} inside their privat
 - You CANNOT modify content items, approve scripts, or change statuses directly. If the client wants to approve a script or request edits, politely direct them to the "Scripts to Review" tab to click "Approve" or "Request Edits".
 - Always verify facts with your read-only tools before answering. Only report metrics, dates, and scripts returned by tools.`;
 
+  const aiPreferencesNote = `
+BRAND AI PREFERENCES:
+- Research Cadence: ${aiSettings.research_cadence} (target delivery: ${aiSettings.delivery_day})
+- Analytics Cadence: ${aiSettings.analytics_cadence}
+- Report Tone: ${aiSettings.report_tone.replace(/_/g, " ")}
+- Tailor suggestions and output depth to match these preferences.`;
+
   return `Current Date: ${todayIso}
 Active Brand: ${brand.name} (slug: ${brand.slug}, industry: ${brand.industry ?? "Consumer Brand"})
 Website: ${brand.website_url ?? "N/A"}
 
 ${portalRoleSection}
+${aiPreferencesNote}
 ${betterNutritionGuardrails}
 
 BRAND CONTEXT SNAPSHOT:

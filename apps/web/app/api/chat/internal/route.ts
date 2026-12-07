@@ -19,6 +19,8 @@ import {
   type GeminiFunctionTool,
   type ToolExecutionOutcome,
 } from "@/lib/gemini";
+import { recordActivityNotification } from "@/lib/notifications";
+import { getBrandDocsCached, parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import type { Brand, ContentStatus, ReportType } from "@/types/database";
 
@@ -71,7 +73,7 @@ const INTERNAL_TOOLS: GeminiFunctionTool[] = [
         },
         caption: {
           type: "string",
-          description: "Post caption following brand voice & Hinglish rules.",
+          description: "Post caption following brand voice & compliance rules.",
         },
         visual_notes: {
           type: "string",
@@ -528,6 +530,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json().catch(() => null)) as {
       brandSlug?: string;
       message?: string;
+      sessionHistory?: Array<{ role: "user" | "assistant"; content: string }>;
     } | null;
 
     const userMessageText = body?.message?.trim() ?? "";
@@ -543,14 +546,29 @@ export async function POST(request: NextRequest) {
 
     const { context, supabase, brand } = resolved;
 
-    const [historyBeforeTurn, brandDocs] = await Promise.all([
-      fetchChatHistory(supabase, {
-        brandId: brand.id,
-        portal: "internal",
-        limit: 24,
-      }),
-      fetchBrandDocsSnapshot(supabase, brand.id),
-    ]);
+    if (!parseBrandAISettings(brand.settings).ai_enabled) {
+      return NextResponse.json(
+        { error: "AI features are disabled for this brand by Admin." },
+        { status: 403 },
+      );
+    }
+
+    const historyBeforeTurn = Array.isArray(body?.sessionHistory)
+      ? body.sessionHistory
+          .filter(
+            (m) =>
+              m &&
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.content === "string",
+          )
+          .slice(-12)
+      : [];
+
+    const cachedDocs = await getBrandDocsCached(brand.id);
+    const brandDocs =
+      cachedDocs.length > 0
+        ? cachedDocs
+        : await fetchBrandDocsSnapshot(supabase, brand.id);
 
     const userMessage = await insertChatMessage(supabase, {
       brandId: brand.id,
@@ -583,6 +601,18 @@ export async function POST(request: NextRequest) {
       content: result.replyText,
       toolCalls: result.toolCalls,
     });
+
+    if (result.mutated) {
+      await recordActivityNotification({
+        brandId: brand.id,
+        actorId: context.userId,
+        actorEmail: context.email,
+        eventType: "ai_content_mutation",
+        title: `AI Copilot updated ${brand.name}`,
+        description: `Executed ${result.toolCalls.map((t) => t.name).join(", ")}`,
+        metadata: { brandSlug: brand.slug },
+      });
+    }
 
     return NextResponse.json({
       userMessage,

@@ -88,34 +88,6 @@ export function runBrandComplianceCheck(
     }
   }
 
-  const caption = (fields.caption ?? "").trim();
-  if (caption) {
-    if (/[.,!?;:]/.test(caption)) {
-      flags.push({
-        severity: "warning",
-        phrase: "Caption punctuation",
-        reason:
-          "Hinglish short-form captions should avoid punctuation marks.",
-        suggestion:
-          "Strip trailing periods/commas/question marks and break into 2-5 word lines.",
-      });
-    }
-
-    const longLines = caption
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0 && line.split(/\s+/).length > 6);
-
-    if (longLines.length > 0) {
-      flags.push({
-        severity: "warning",
-        phrase: longLines[0].slice(0, 40),
-        reason: "Hinglish frame line exceeds 5-6 words.",
-        suggestion: "Split caption frames into crisp 2-5 word lines.",
-      });
-    }
-  }
-
   const hasErrors = flags.some((f) => f.severity === "error");
   return {
     status: hasErrors || flags.length > 0 ? "NEEDS_REVISION" : "PASS",

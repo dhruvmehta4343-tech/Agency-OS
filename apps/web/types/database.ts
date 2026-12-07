@@ -26,13 +26,52 @@ export type ReportType =
 export type ChatPortal = "internal" | "client";
 export type ChatRole = "user" | "assistant" | "system" | "tool";
 
+export type ThemeMode = "light" | "dark" | "system";
+export type AICadence = "weekly" | "biweekly" | "monthly";
+export type ReportTone = "executive_concise" | "detailed_analyst" | "action_first";
+export type DeliveryDay =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export interface UserPreferences {
+  theme: ThemeMode;
+  default_landing: "resume_last" | "home";
+  compact_density: boolean;
+  email_login_alerts: boolean;
+}
+
+export interface BrandAISettings {
+  ai_enabled: boolean;
+  client_auto_generate_enabled: boolean;
+  research_cadence: AICadence;
+  analytics_cadence: AICadence;
+  delivery_day: DeliveryDay;
+  report_tone: ReportTone;
+  auto_publish_to_portal: boolean;
+  enforce_compliance_gate: boolean;
+}
+
+export interface BrandSettings {
+  brand_accent?: string;
+  default_platform?: string;
+  ai?: Partial<BrandAISettings>;
+  [key: string]: unknown;
+}
+
 export interface Brand {
   id: string;
   slug: string;
   name: string;
   industry: string | null;
   website_url: string | null;
-  settings: Record<string, unknown>;
+  logo_url: string | null;
+  link_access_mode: "restricted" | "anyone_with_link";
+  settings: BrandSettings;
   created_at: string;
   updated_at: string;
 }
@@ -43,6 +82,7 @@ export interface Profile {
   full_name: string | null;
   role: UserRole;
   brand_id: string | null;
+  preferences?: Partial<UserPreferences>;
   created_at: string;
   updated_at: string;
 }
@@ -205,5 +245,40 @@ export interface ChatMessage {
   role: ChatRole;
   content: string;
   tool_calls: unknown[] | null;
+  created_at: string;
+}
+
+export interface ActivityNotification {
+  id: string;
+  brand_id: string | null;
+  actor_id: string | null;
+  actor_email: string | null;
+  event_type: string;
+  title: string;
+  description: string | null;
+  metadata: Record<string, unknown>;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface PlatformSettings {
+  id: string;
+  allow_internal_brand_creation: boolean;
+  default_ai_cadence: AICadence;
+  default_theme: ThemeMode;
+  default_gemini_model: string | null;
+  global_notification_emails: string[];
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface BrandInvite {
+  id: string;
+  brand_id: string;
+  email: string;
+  assigned_role: UserRole;
+  token: string;
+  invited_by: string | null;
+  accepted_at: string | null;
   created_at: string;
 }

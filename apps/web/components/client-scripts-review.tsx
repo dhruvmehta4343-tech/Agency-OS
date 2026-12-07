@@ -82,7 +82,7 @@ export function ClientScriptsReview({
           {brandName} — Script Preview & Sign-Off
         </h1>
         <p className="text-sm text-slate-600">
-          Review upcoming hooks, scripts, and Hinglish captions. Approve to lock
+          Review upcoming hooks, scripts, and captions. Approve to lock
           for shoot or send revision notes back to your creative team.
         </p>
       </div>
@@ -240,7 +240,7 @@ export function ClientScriptsReview({
                   <div className="p-4 sm:p-6 space-y-4 bg-slate-50/40">
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                        Hinglish Caption
+                        Caption
                       </h3>
                       <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-800 bg-white rounded-lg p-3 border border-slate-200/80">
                         {item.caption || "Caption pending."}

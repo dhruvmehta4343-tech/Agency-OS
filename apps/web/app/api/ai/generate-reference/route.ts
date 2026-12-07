@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
 import { GeminiConfigError, getGenAIClient } from "@/lib/gemini";
+import { parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
@@ -39,9 +40,20 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient();
     const { data: brand } = await supabase
       .from("brands")
-      .select("name, industry")
+      .select("name, industry, settings")
       .eq("slug", brandSlug)
-      .maybeSingle<{ name: string; industry: string | null }>();
+      .maybeSingle<{
+        name: string;
+        industry: string | null;
+        settings: Record<string, unknown>;
+      }>();
+
+    if (brand && !parseBrandAISettings(brand.settings).ai_enabled) {
+      return NextResponse.json(
+        { error: "AI features are disabled for this brand by Admin." },
+        { status: 403 },
+      );
+    }
 
     const brandName = brand?.name ?? "Better Nutrition";
     const isBetterNutrition = brandSlug === "better-nutrition";

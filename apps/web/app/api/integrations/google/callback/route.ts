@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
-import { exchangeGoogleWorkspaceCode } from "@/lib/integrations/google-workspace";
+import {
+  exchangeGoogleWorkspaceCode,
+  setupPlatformDriveHierarchy,
+} from "@/lib/integrations/google-workspace";
+import { recordActivityNotification } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: NextRequest) {
@@ -41,9 +45,9 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data: brand } = await supabase
       .from("brands")
-      .select("id")
+      .select("id, name")
       .eq("slug", brandSlug)
-      .maybeSingle<{ id: string }>();
+      .maybeSingle<{ id: string; name: string }>();
 
     if (!brand) {
       dest.search = "?error=Brand%20not%20found";
@@ -83,6 +87,21 @@ export async function GET(request: NextRequest) {
       },
       { onConflict: "brand_id,provider" },
     );
+
+    await setupPlatformDriveHierarchy({
+      brandId: brand.id,
+      brandName: brand.name,
+    }).catch(() => null);
+
+    await recordActivityNotification({
+      brandId: brand.id,
+      actorId: context.userId,
+      actorEmail: context.email,
+      eventType: "integration_updated",
+      title: `Connected Google Workspace for ${brand.name}`,
+      description: `Synced Calendar, Gmail alerts, and TAThouse / ${brand.name} Drive folder.`,
+      metadata: { brandSlug, provider: "google_workspace" },
+    });
 
     dest.search = "?connected=google";
     return NextResponse.redirect(dest);

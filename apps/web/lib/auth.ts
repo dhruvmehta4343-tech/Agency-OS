@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { getAllBrandsCached, parseUserPreferences } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import { getDefaultBrandSlug, getSupabaseEnv } from "@/lib/supabase/env";
 import type { Brand, Profile } from "@/types/database";
@@ -58,14 +59,24 @@ export const getSessionContext = cache(
 
 export async function resolveDefaultLandingPath(
   context: SessionContext,
+  options?: { lastBrandSlug?: string | null; isFreshLogin?: boolean },
 ): Promise<string> {
   if (!context.profile) {
     return "/login?error=missing_profile";
   }
 
   if (isAgencyRole(context.profile.role)) {
-    const slug = context.homeBrand?.slug ?? getDefaultBrandSlug();
-    return `/${slug}/tracker`;
+    const prefs = parseUserPreferences(context.profile.preferences);
+    const lastSlug = options?.lastBrandSlug?.trim();
+
+    if (lastSlug && (!options?.isFreshLogin || prefs.default_landing === "resume_last")) {
+      const brands = await getAllBrandsCached();
+      if (brands.some((b) => b.slug === lastSlug)) {
+        return `/${lastSlug}/tracker`;
+      }
+    }
+
+    return "/home";
   }
 
   if (context.profile.role === "client") {
@@ -76,6 +87,40 @@ export async function resolveDefaultLandingPath(
   }
 
   return "/login";
+}
+
+export async function requireInternalSession(): Promise<{
+  context: SessionContext;
+  allBrands: Brand[];
+}> {
+  const context = await getSessionContext();
+  if (!context) {
+    redirect("/login?mode=internal&next=/home");
+  }
+
+  if (!context.profile) {
+    redirect("/login?error=missing_profile");
+  }
+
+  if (!isAgencyRole(context.profile.role)) {
+    if (context.homeBrand?.slug) {
+      redirect(`/portal/${context.homeBrand.slug}/scripts`);
+    }
+    redirect("/login?error=missing_brand");
+  }
+
+  let allBrands = await getAllBrandsCached();
+  if (allBrands.length === 0) {
+    const supabase = await createClient();
+    const { data: brands } = await supabase
+      .from("brands")
+      .select("*")
+      .order("name", { ascending: true })
+      .returns<Brand[]>();
+    allBrands = brands ?? [];
+  }
+
+  return { context, allBrands };
 }
 
 export async function requireAgencyAccess(brandSlug: string): Promise<{
@@ -99,21 +144,35 @@ export async function requireAgencyAccess(brandSlug: string): Promise<{
     redirect("/login?error=missing_brand");
   }
 
-  const supabase = await createClient();
-  const { data: brands } = await supabase
-    .from("brands")
-    .select("*")
-    .order("name", { ascending: true })
-    .returns<Brand[]>();
+  let allBrands = await getAllBrandsCached();
+  if (allBrands.length === 0) {
+    const supabase = await createClient();
+    const { data: brands } = await supabase
+      .from("brands")
+      .select("*")
+      .order("name", { ascending: true })
+      .returns<Brand[]>();
+    allBrands = brands ?? [];
+  }
 
-  const allBrands = brands ?? [];
-  const activeBrand = allBrands.find((b) => b.slug === brandSlug) ?? null;
+  let activeBrand = allBrands.find((b) => b.slug === brandSlug) ?? null;
+  if (!activeBrand) {
+    const supabase = await createClient();
+    const { data: freshBrand } = await supabase
+      .from("brands")
+      .select("*")
+      .eq("slug", brandSlug)
+      .maybeSingle<Brand>();
+    if (freshBrand) {
+      activeBrand = freshBrand;
+      allBrands = [...allBrands, freshBrand].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+    }
+  }
 
   if (!activeBrand) {
-    if (allBrands.length > 0) {
-      redirect(`/${allBrands[0].slug}/tracker`);
-    }
-    redirect("/login?error=brand_not_found");
+    redirect("/home");
   }
 
   return {

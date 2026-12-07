@@ -14,8 +14,10 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Settings,
   ShieldCheck,
 } from "lucide-react";
+import { parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/client";
 import type { Brand } from "@/types/database";
 
@@ -37,6 +39,7 @@ export function PortalNav({
   const [googleError, setGoogleError] = useState<string | null>(null);
 
   const isDefaultBetaClient = userEmail === "founder@betternutrition.in";
+  const aiEnabled = parseBrandAISettings(brand.settings).ai_enabled;
 
   const navItems = [
     {
@@ -60,10 +63,19 @@ export function PortalNav({
       label: "Reports",
       icon: FileBarChart2,
     },
+    ...(aiEnabled
+      ? [
+          {
+            href: `/portal/${brand.slug}/assistant`,
+            label: "Assistant",
+            icon: Bot,
+          },
+        ]
+      : []),
     {
-      href: `/portal/${brand.slug}/assistant`,
-      label: "Assistant",
-      icon: Bot,
+      href: `/portal/${brand.slug}/settings`,
+      label: "Settings",
+      icon: Settings,
     },
   ];
 
@@ -89,7 +101,7 @@ export function PortalNav({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-emerald-900/10 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-emerald-900/10 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
       {isAgencyPreview && (
         <div className="bg-slate-900 text-slate-100 text-xs px-4 py-1.5 flex items-center justify-center gap-3">
           <span>
@@ -118,11 +130,20 @@ export function PortalNav({
             href={`/portal/${brand.slug}/scripts`}
             className="flex items-center gap-2.5 shrink-0"
           >
-            <div className="h-9 w-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
-              {brand.name.slice(0, 2).toUpperCase()}
-            </div>
+            {brand.logo_url ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={brand.logo_url}
+                alt={brand.name}
+                className="h-9 w-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-white shrink-0"
+              />
+            ) : (
+              <div className="h-9 w-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+                {brand.name.slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div>
-              <span className="text-sm font-semibold text-slate-900 block leading-none whitespace-nowrap">
+              <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 block leading-none whitespace-nowrap">
                 {brand.name}
               </span>
               <span className="text-[11px] text-emerald-700 font-medium inline-flex items-center gap-1 mt-0.5 whitespace-nowrap">

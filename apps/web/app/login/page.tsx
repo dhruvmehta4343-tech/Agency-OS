@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Layers3, ShieldCheck } from "lucide-react";
 import {
@@ -6,29 +7,51 @@ import {
   isAgencyRole,
   resolveDefaultLandingPath,
 } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getDefaultBrandSlug, getSupabaseEnv } from "@/lib/supabase/env";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
 
 interface LoginPageProps {
-  searchParams: Promise<{ error?: string; next?: string; mode?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    next?: string;
+    mode?: string;
+    brand?: string;
+  }>;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
   missing_profile:
-    "Your Supabase account signed in, but no matching row exists in public.profiles. Ask an agency admin to provision your profile role and brand assignment.",
+    "Your account signed in, but no matching row exists in public.profiles. Ask an agency admin to invite your email.",
   missing_brand:
     "Your client profile is missing a valid brand assignment in public.profiles.",
   brand_not_found:
-    "No active brands were found in public.brands. Run the initial Supabase migration to seed Better Nutrition.",
+    "No active brands were found in public.brands. Ask an internal admin to create a brand first.",
+  access_restricted:
+    "This workspace is restricted. Please sign in with an invited Gmail address or ask the brand team to share access with you.",
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { error, next, mode } = await searchParams;
+  const { error, next, mode, brand: brandSlugParam } = await searchParams;
   const { isConfigured } = getSupabaseEnv();
   const isInternalMode = mode === "internal";
   const defaultSlug = getDefaultBrandSlug();
+
+  let targetBrand: { name: string; slug: string; logo_url: string | null } | null =
+    null;
+  if (brandSlugParam?.trim()) {
+    const admin = createAdminClient();
+    if (admin) {
+      const { data } = await admin
+        .from("brands")
+        .select("name, slug, logo_url")
+        .eq("slug", brandSlugParam.trim())
+        .maybeSingle<{ name: string; slug: string; logo_url: string | null }>();
+      targetBrand = data ?? null;
+    }
+  }
 
   if (isConfigured && !error) {
     const context = await getSessionContext();
@@ -36,7 +59,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       context?.profile &&
       (!isInternalMode || isAgencyRole(context.profile.role))
     ) {
-      const target = await resolveDefaultLandingPath(context);
+      const cookieStore = await cookies();
+      const lastBrandSlug = cookieStore.get("tathouse_last_brand")?.value;
+      const target = await resolveDefaultLandingPath(context, {
+        lastBrandSlug,
+      });
       redirect(target);
     }
   }
@@ -48,17 +75,28 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 sm:p-8 shadow-2xl text-slate-100">
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
-              <Layers3 className="h-6 w-6" />
-            </div>
+            {targetBrand?.logo_url ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={targetBrand.logo_url}
+                alt={targetBrand.name}
+                className="h-11 w-11 rounded-xl object-cover border border-slate-700 bg-white shrink-0"
+              />
+            ) : (
+              <div className="h-11 w-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <Layers3 className="h-6 w-6" />
+              </div>
+            )}
             <div>
               <h1 className="text-xl font-semibold tracking-tight text-white">
-                TAThouse
+                {targetBrand ? targetBrand.name : "TAThouse"}
               </h1>
               <p className="text-xs text-slate-400">
-                {isInternalMode
-                  ? "Internal Team Workspace Sign-In"
-                  : "Multi-Tenant Creative & Brand Operations"}
+                {targetBrand
+                  ? "Shared Brand Workspace Sign-In"
+                  : isInternalMode
+                    ? "Internal Team Workspace Sign-In"
+                    : "Multi-Tenant Creative & Brand Operations"}
               </p>
             </div>
           </div>
@@ -108,14 +146,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           isConfigured={isConfigured}
           nextPath={next}
           isInternalMode={isInternalMode}
+          brandSlug={targetBrand?.slug ?? brandSlugParam}
         />
 
         <div className="mt-6 pt-5 border-t border-slate-800 flex items-start gap-2.5 text-xs text-slate-400">
           <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
           <p>
-            Beta internal credentials (<code className="text-emerald-300">1234</code>{" "}
-            / <code className="text-emerald-300">1234</code>) or your agency
-            email route directly into the internal production workspace.
+            Authorized team members and brand partners are routed automatically
+            to their scoped TAThouse workspace.
           </p>
         </div>
       </div>

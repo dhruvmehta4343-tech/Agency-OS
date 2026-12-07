@@ -302,6 +302,112 @@ async function createDriveSubfolder(
   return { id: data.id, webViewLink: data.webViewLink };
 }
 
+export async function findOrCreateDriveFolder({
+  accessToken,
+  name,
+  parentId,
+}: {
+  accessToken: string;
+  name: string;
+  parentId?: string;
+}): Promise<{ id: string; webViewLink: string }> {
+  const escapedName = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const parentClause = parentId
+    ? `'${parentId}' in parents`
+    : `'root' in parents`;
+  const q = encodeURIComponent(
+    `mimeType = 'application/vnd.google-apps.folder' and trashed = false and name = '${escapedName}' and ${parentClause}`,
+  );
+
+  const searchRes = await fetch(
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,webViewLink)&pageSize=1`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  );
+
+  if (searchRes.ok) {
+    const searchData = (await searchRes.json().catch(() => null)) as {
+      files?: Array<{ id: string; webViewLink?: string }>;
+    } | null;
+    const existing = searchData?.files?.[0];
+    if (existing?.id) {
+      return {
+        id: existing.id,
+        webViewLink:
+          existing.webViewLink ||
+          `https://drive.google.com/drive/folders/${existing.id}`,
+      };
+    }
+  }
+
+  const created = await createDriveSubfolder(accessToken, name, parentId);
+  return {
+    id: created.id,
+    webViewLink:
+      created.webViewLink ||
+      `https://drive.google.com/drive/folders/${created.id}`,
+  };
+}
+
+export async function setupPlatformDriveHierarchy({
+  brandId,
+  brandName,
+}: {
+  brandId: string;
+  brandName: string;
+}): Promise<{
+  platformFolderId: string;
+  platformFolderUrl: string;
+  brandFolderId: string;
+  brandFolderUrl: string;
+}> {
+  const auth = await getValidGoogleAccessToken(brandId);
+  if (!auth) {
+    throw new Error(
+      "Google Workspace is not connected for this brand. Connect it in Integrations first.",
+    );
+  }
+
+  const platformFolder = await findOrCreateDriveFolder({
+    accessToken: auth.accessToken,
+    name: "TAThouse",
+  });
+
+  const brandFolder = await findOrCreateDriveFolder({
+    accessToken: auth.accessToken,
+    name: brandName,
+    parentId: platformFolder.id,
+  });
+
+  const supabase = await getIntegrationClient();
+  const nextConfig = {
+    ...(auth.integration.config ?? {}),
+    drive_platform_folder_id: platformFolder.id,
+    drive_platform_folder_url: platformFolder.webViewLink,
+    drive_root_folder_id: brandFolder.id,
+    drive_root_folder_url: brandFolder.webViewLink,
+  };
+
+  await supabase
+    .from("brand_integrations")
+    .update({
+      config: nextConfig,
+      last_synced_at: new Date().toISOString(),
+      last_error: null,
+    })
+    .eq("id", auth.integration.id);
+
+  return {
+    platformFolderId: platformFolder.id,
+    platformFolderUrl: platformFolder.webViewLink,
+    brandFolderId: brandFolder.id,
+    brandFolderUrl: brandFolder.webViewLink,
+  };
+}
+
 export async function ensureContentDriveFolder({
   brandId,
   brandName,
@@ -323,7 +429,11 @@ export async function ensureContentDriveFolder({
   const config = auth.integration.config as {
     drive_root_folder_id?: string;
   };
-  const rootParent = config.drive_root_folder_id?.trim() || undefined;
+  let rootParent = config.drive_root_folder_id?.trim() || undefined;
+  if (!rootParent) {
+    const hierarchy = await setupPlatformDriveHierarchy({ brandId, brandName });
+    rootParent = hierarchy.brandFolderId;
+  }
   const monthLabel = (scheduledDate || new Date().toISOString().slice(0, 7)).slice(
     0,
     7,
@@ -349,6 +459,53 @@ export async function ensureContentDriveFolder({
       itemFolder.webViewLink ||
       `https://drive.google.com/drive/folders/${itemFolder.id}`,
   };
+}
+
+export async function sendRawGmailMessage({
+  accessToken,
+  recipients,
+  subject,
+  body,
+}: {
+  accessToken: string;
+  recipients: string[];
+  subject: string;
+  body: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (recipients.length === 0) {
+    return { ok: true };
+  }
+
+  const rawEmail = [
+    `To: ${recipients.join(", ")}`,
+    `Subject: ${subject}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    body,
+  ].join("\r\n");
+
+  const encodedMessage = Buffer.from(rawEmail).toString("base64url");
+  const res = await fetch(
+    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ raw: encodedMessage }),
+    },
+  );
+
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => "");
+    return {
+      ok: false,
+      error: `Gmail send failed (${res.status}): ${errBody.slice(0, 180)}`,
+    };
+  }
+
+  return { ok: true };
 }
 
 export async function sendReportEmailDigest({
@@ -398,11 +555,7 @@ export async function sendReportEmailDigest({
     process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000";
   const portalUrl = `${appUrl}/portal/${brandSlug}/reports`;
 
-  const rawEmail = [
-    `To: ${recipients.join(", ")}`,
-    `Subject: [TAThouse] ${brandName} — ${report.title}`,
-    "Content-Type: text/plain; charset=utf-8",
-    "",
+  const body = [
     `Hi ${brandName} Team,`,
     "",
     `A new ${report.report_type.replace(/_/g, " ")} report is ready in your TAThouse Client Portal:`,
@@ -415,26 +568,10 @@ export async function sendReportEmailDigest({
     "— TAThouse",
   ].join("\r\n");
 
-  const encodedMessage = Buffer.from(rawEmail).toString("base64url");
-  const res = await fetch(
-    "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${auth.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ raw: encodedMessage }),
-    },
-  );
-
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => "");
-    return {
-      ok: false,
-      error: `Gmail send failed (${res.status}): ${errBody.slice(0, 180)}`,
-    };
-  }
-
-  return { ok: true };
+  return sendRawGmailMessage({
+    accessToken: auth.accessToken,
+    recipients,
+    subject: `[TAThouse] ${brandName} — ${report.title}`,
+    body,
+  });
 }
