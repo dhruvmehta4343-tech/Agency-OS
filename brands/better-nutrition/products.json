@@ -1,0 +1,175 @@
+{
+  "brand_slug": "better-nutrition",
+  "currency": "INR",
+  "last_updated": "2026-12-07",
+  "catalog": [
+    {
+      "sku_id": "bn-wheat-atta",
+      "name": "Biofortified Wheat Atta",
+      "category": "Atta & Flours",
+      "tagline": "Stone-milled whole wheat flour with up to 2X Zinc & Iron",
+      "pack_sizes": ["2 kg", "5 kg", "10 kg"],
+      "reference_price_inr": 780,
+      "reference_pack": "10 kg",
+      "key_nutrients": ["Up to 2X Zinc & Iron", "~12g Protein per 100g", "High Dietary Fiber"],
+      "attributes": ["Stone-Milled (Chakki)", "Unpolished Whole Grain", "Non-GMO", "Chemical-Free"],
+      "best_ad_angles": [
+        "Upgrade your daily roti without changing how you cook",
+        "Hidden hunger in ordinary atta vs. 2X Zinc & Iron",
+        "PV Sindhu's daily staple choice"
+      ]
+    },
+    {
+      "sku_id": "bn-low-gi-rice",
+      "name": "Biofortified Low GI Rice",
+      "category": "Rice",
+      "tagline": "2X Zinc, high protein, steady energy release",
+      "pack_sizes": ["2 kg", "5 kg", "10 kg"],
+      "reference_price_inr": 1250,
+      "reference_pack": "10 kg",
+      "key_nutrients": ["2X Zinc", "High Protein", "Low Glycemic Index"],
+      "attributes": ["Unpolished", "Non-GMO", "Lab-Verified"],
+      "best_ad_angles": [
+        "Enjoy daily chawal without the post-lunch energy crash",
+        "MasterChef Pankaj Bhadouria's kitchen pick",
+        "Smart swap for families watching blood sugar and weight"
+      ]
+    },
+    {
+      "sku_id": "bn-basmati-rice",
+      "name": "Biofortified Basmati Rice",
+      "category": "Rice",
+      "tagline": "Long-grain aromatic rice naturally rich in micronutrients",
+      "pack_sizes": ["2 kg", "5 kg"],
+      "reference_price_inr": 321,
+      "reference_pack": "2 kg",
+      "key_nutrients": ["Higher Zinc & Iron", "Natural Micronutrients"],
+      "attributes": ["Long-Grain", "Aromatic", "Non-GMO"],
+      "best_ad_angles": [
+        "Weekend biryani and pulao that actually nourishes",
+        "Varun Dhawan & Namita Thapar's favorite pick"
+      ]
+    },
+    {
+      "sku_id": "bn-sona-masoori-rice",
+      "name": "Biofortified Sona Masoori Rice",
+      "category": "Rice",
+      "tagline": "Lightweight, unpolished, low GI everyday rice",
+      "pack_sizes": ["2 kg"],
+      "reference_price_inr": 201,
+      "reference_pack": "2 kg",
+      "key_nutrients": ["Low GI", "Higher Zinc & Iron"],
+      "attributes": ["Unpolished", "Lightweight", "Non-GMO"],
+      "best_ad_angles": [
+        "South Indian everyday staple upgraded with biofortification"
+      ]
+    },
+    {
+      "sku_id": "bn-brown-rice",
+      "name": "Biofortified Brown Rice",
+      "category": "Rice",
+      "tagline": "Unpolished whole grain brown rice",
+      "pack_sizes": ["2 kg"],
+      "reference_price_inr": 281,
+      "reference_pack": "2 kg",
+      "key_nutrients": ["High Fiber", "Natural Zinc & Iron"],
+      "attributes": ["Unpolished Whole Grain", "Non-GMO"],
+      "best_ad_angles": [
+        "Fitness and clean-eating staple with XRF-verified nutrients"
+      ]
+    },
+    {
+      "sku_id": "bn-bajra-atta",
+      "name": "Biofortified Bajra Atta (Pearl Millet Flour)",
+      "category": "Atta & Flours",
+      "tagline": "Nutrient-dense biofortified pearl millet flour",
+      "pack_sizes": ["500 g", "1 kg"],
+      "reference_price_inr": 120,
+      "reference_pack": "1 kg",
+      "key_nutrients": ["Naturally High Iron & Zinc", "High Fiber"],
+      "attributes": ["Gluten-Free Grain", "Stone-Milled", "Non-GMO"],
+      "best_ad_angles": [
+        "Winter warmth and iron boost for the whole family"
+      ]
+    },
+    {
+      "sku_id": "bn-ragi-atta",
+      "name": "Biofortified Ragi Atta (Finger Millet Flour)",
+      "category": "Atta & Flours",
+      "tagline": "Calcium- and micronutrient-rich finger millet flour",
+      "pack_sizes": ["500 g", "1 kg"],
+      "reference_price_inr": 136,
+      "reference_pack": "1 kg",
+      "key_nutrients": ["Rich in Calcium", "Higher Iron & Zinc", "High Fiber"],
+      "attributes": ["Also available in Sprouted Ragi (500 g - ₹240)", "Non-GMO"],
+      "best_ad_angles": [
+        "Growing kids' bone strength & easy ragi dosas/cheelas"
+      ]
+    },
+    {
+      "sku_id": "bn-dals-unpolished",
+      "name": "Biofortified Unpolished Dals Range",
+      "category": "Dals & Pulses",
+      "tagline": "Unpolished, chemical-free everyday Indian dals",
+      "variants": [
+        { "name": "Arhar / Toor Dal", "pack": "1 kg", "price_inr": 201 },
+        { "name": "Chana Dal", "pack": "1 kg", "price_inr": 201 },
+        { "name": "Masoor Dal", "pack": "1 kg", "price_inr": 201 },
+        { "name": "Moong Whole", "pack": "1 kg", "price_inr": 208 },
+        { "name": "Urad Dal", "pack": "1 kg", "price_inr": 224 },
+        { "name": "Yellow Moong Dal", "pack": "1 kg", "price_inr": 240 },
+        { "name": "Mix Dal", "pack": "1 kg", "price_inr": 256 }
+      ],
+      "key_nutrients": ["High Plant Protein", "Natural Iron & Zinc", "High Fiber"],
+      "attributes": ["100% Unpolished", "No Artificial Color/Oil Polish", "Heavy-Metal Screened"],
+      "best_ad_angles": [
+        "Why shiny polished dal is robbing your family of nutrition",
+        "Complete protein + micronutrient pairing with Biofortified Atta/Rice"
+      ]
+    },
+    {
+      "sku_id": "bn-pasta-daliya",
+      "name": "Biofortified Whole Wheat Pasta & Daliya",
+      "category": "Quick Meals & Breakfast",
+      "variants": [
+        { "name": "Biofortified Fusilli Pasta", "pack": "400 g", "price_inr": 120 },
+        { "name": "Biofortified Macaroni Pasta", "pack": "400 g", "price_inr": 120 },
+        { "name": "Biofortified Daliya (Broken Wheat)", "pack": "1 kg", "price_inr": 100 }
+      ],
+      "key_nutrients": ["Whole Wheat Fiber", "Higher Zinc & Iron", "Zero Maida"],
+      "attributes": ["100% Whole Wheat", "Kid-Friendly", "Clean Label"],
+      "best_ad_angles": [
+        "Guilt-free pasta nights for kids with real biofortified nutrition"
+      ]
+    },
+    {
+      "sku_id": "bn-ancient-grains",
+      "name": "Ancient Heirloom Grains",
+      "category": "Ancient Grains",
+      "variants": [
+        { "name": "Sonamoti Atta (Ancient Heirloom Wheat)", "pack": "2 kg", "price_inr": 382 },
+        { "name": "Kalanamak Rice (GI-Tagged Heirloom Rice)", "pack": "1 kg", "price_inr": 382 }
+      ],
+      "key_nutrients": ["Naturally Low Gluten (Sonamoti)", "Rich in Micronutrients & Antioxidants"],
+      "attributes": ["Heirloom Heritage", "GI-Tagged (Kalanamak)", "Traceable"],
+      "best_ad_angles": [
+        "Reviving India's traditional nutrient-dense heirloom grains"
+      ]
+    },
+    {
+      "sku_id": "bn-combos",
+      "name": "Starter & Value Combos",
+      "category": "Combos",
+      "variants": [
+        { "name": "Starter Pack (Atta 500g + Rice 500g)", "price_inr": 149 },
+        { "name": "Atta + Rice Combo (2 kg + 2 kg)", "price_inr": 600 },
+        { "name": "NutriMaxx Power Pack (5 Staples)", "price_inr": 971 }
+      ],
+      "key_nutrients": ["Full-Kitchen Biofortified Upgrade"],
+      "attributes": ["Best for First-Time Buyers", "High-Converting Meta Ad Offer"],
+      "best_ad_angles": [
+        "Try Better Nutrition for just ₹149 before switching your monthly rashan"
+      ]
+    }
+  ]
+}

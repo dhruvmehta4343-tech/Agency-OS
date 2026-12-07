@@ -1,0 +1,95 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getSessionContext, isAgencyRole } from "@/lib/auth";
+import { exchangeGoogleWorkspaceCode } from "@/lib/integrations/google-workspace";
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET(request: NextRequest) {
+  const context = await getSessionContext();
+  if (!context || !context.profile || !isAgencyRole(context.profile.role)) {
+    const login = request.nextUrl.clone();
+    login.pathname = "/login";
+    login.search = "?mode=internal";
+    return NextResponse.redirect(login);
+  }
+
+  const code = request.nextUrl.searchParams.get("code");
+  const rawState = request.nextUrl.searchParams.get("state") ?? "";
+  let brandSlug = "better-nutrition";
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(rawState, "base64url").toString("utf-8"),
+    ) as { brandSlug?: string };
+    if (parsed.brandSlug) brandSlug = parsed.brandSlug;
+  } catch {
+    // Fallback to default brand slug
+  }
+
+  const dest = request.nextUrl.clone();
+  dest.pathname = `/${brandSlug}/integrations`;
+
+  if (!code) {
+    dest.search = "?error=Google%20authorization%20cancelled";
+    return NextResponse.redirect(dest);
+  }
+
+  try {
+    const tokens = await exchangeGoogleWorkspaceCode({
+      code,
+      redirectUri: `${request.nextUrl.origin}/api/integrations/google/callback`,
+    });
+
+    const supabase = await createClient();
+    const { data: brand } = await supabase
+      .from("brands")
+      .select("id")
+      .eq("slug", brandSlug)
+      .maybeSingle<{ id: string }>();
+
+    if (!brand) {
+      dest.search = "?error=Brand%20not%20found";
+      return NextResponse.redirect(dest);
+    }
+
+    const { data: existing } = await supabase
+      .from("brand_integrations")
+      .select("config, tokens")
+      .eq("brand_id", brand.id)
+      .eq("provider", "google_workspace")
+      .maybeSingle<{
+        config: Record<string, unknown>;
+        tokens: Record<string, unknown>;
+      }>();
+
+    await supabase.from("brand_integrations").upsert(
+      {
+        brand_id: brand.id,
+        provider: "google_workspace",
+        status: "connected",
+        config: {
+          calendar_id: "primary",
+          auto_sync_calendar: true,
+          auto_email_reports: true,
+          ...(existing?.config ?? {}),
+        },
+        tokens: {
+          ...(existing?.tokens ?? {}),
+          ...tokens,
+          refresh_token:
+            tokens.refresh_token ?? existing?.tokens?.refresh_token ?? null,
+        },
+        last_synced_at: new Date().toISOString(),
+        last_error: null,
+        updated_by: context.userId,
+      },
+      { onConflict: "brand_id,provider" },
+    );
+
+    dest.search = "?connected=google";
+    return NextResponse.redirect(dest);
+  } catch (err) {
+    const msg =
+      err instanceof Error ? err.message : "Google Workspace connection failed.";
+    dest.search = `?error=${encodeURIComponent(msg)}`;
+    return NextResponse.redirect(dest);
+  }
+}

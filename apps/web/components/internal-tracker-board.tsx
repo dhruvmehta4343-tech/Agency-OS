@@ -1,0 +1,1321 @@
+"use client";
+
+import { useMemo, useState, useTransition, type ChangeEvent } from "react";
+import {
+  AlertTriangle,
+  Award,
+  Calendar,
+  CheckCircle2,
+  ExternalLink,
+  Film,
+  FolderOpen,
+  ImagePlus,
+  Link2,
+  Loader2,
+  MessageSquareWarning,
+  Pencil,
+  Plus,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  createContentItemAction,
+  deleteContentItemAction,
+  updateContentItemAction,
+} from "@/app/(internal)/[brandSlug]/actions";
+import { ContentAssetsDisplay } from "@/components/content-assets-display";
+import { DatePickerPopover } from "@/components/date-picker-popover";
+import { StatusBadge } from "@/components/status-badge";
+import {
+  CONTENT_PILLAR_OPTIONS,
+  runBrandComplianceCheck,
+  type ComplianceCheckResult,
+} from "@/lib/compliance";
+import {
+  CONTENT_TYPE_OPTIONS,
+  PIPELINE_STAGES,
+  PLATFORM_OPTIONS,
+  getPlatformLabel,
+} from "@/lib/constants";
+import {
+  getContentMetadata,
+  type ContentItem,
+  type ContentReference,
+  type ContentStatus,
+} from "@/types/database";
+
+interface InternalTrackerBoardProps {
+  brandSlug: string;
+  brandName: string;
+  items: ContentItem[];
+}
+
+function makeRefId(): string {
+  return `ref-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+async function compressImageToDataUrl(file: File): Promise<string> {
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(new Error("Could not read selected image."));
+    reader.readAsDataURL(file);
+  });
+
+  if (typeof window === "undefined") return rawDataUrl;
+
+  return new Promise<string>((resolve) => {
+    const img = new window.Image();
+    img.onload = () => {
+      const maxDim = 900;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve(rawDataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => resolve(rawDataUrl);
+    img.src = rawDataUrl;
+  });
+}
+
+export function InternalTrackerBoard({
+  brandSlug,
+  brandName,
+  items,
+}: InternalTrackerBoardProps) {
+  const [statusFilter, setStatusFilter] = useState<ContentStatus | "all">(
+    "all",
+  );
+  const [platformFilter, setPlatformFilter] = useState<string>("all");
+  const [query, setQuery] = useState("");
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<ContentItem | null>(null);
+  const [quickLinkTarget, setQuickLinkTarget] = useState<{
+    itemId: string;
+    field: "raw_data_url" | "edited_draft_url";
+  } | null>(null);
+  const [quickLinkValue, setQuickLinkValue] = useState("");
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const stageCounts = useMemo(() => {
+    const counts = {} as Record<ContentStatus, number>;
+    for (const stage of PIPELINE_STAGES) {
+      counts[stage.value] = 0;
+    }
+    for (const item of items) {
+      counts[item.status] = (counts[item.status] ?? 0) + 1;
+    }
+    return counts;
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((item) => {
+      if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      if (platformFilter !== "all" && item.platform !== platformFilter)
+        return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        (item.hook ?? "").toLowerCase().includes(q) ||
+        (item.caption ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [items, platformFilter, query, statusFilter]);
+
+  function handleStatusChange(itemId: string, nextStatus: ContentStatus) {
+    setErrorBanner(null);
+    startTransition(async () => {
+      const result = await updateContentItemAction(brandSlug, itemId, {
+        status: nextStatus,
+      });
+      if (!result.ok) {
+        setErrorBanner(result.error ?? "Failed to update status.");
+      }
+    });
+  }
+
+  function handleQuickDriveSave(
+    item: ContentItem,
+    field: "raw_data_url" | "edited_draft_url",
+  ) {
+    const trimmed = quickLinkValue.trim() || null;
+    setErrorBanner(null);
+    startTransition(async () => {
+      const result = await updateContentItemAction(brandSlug, item.id, {
+        metadata: { [field]: trimmed },
+      });
+      if (!result.ok) {
+        setErrorBanner(result.error ?? "Failed to save Drive link.");
+        return;
+      }
+      setQuickLinkTarget(null);
+      setQuickLinkValue("");
+    });
+  }
+
+  function handleCreateSubmit(formData: FormData) {
+    setErrorBanner(null);
+    startTransition(async () => {
+      const result = await createContentItemAction(brandSlug, formData);
+      if (!result.ok) {
+        setErrorBanner(result.error ?? "Failed to create content item.");
+        return;
+      }
+      setShowCreateModal(false);
+    });
+  }
+
+  function handleEditSubmit(formData: FormData) {
+    if (!editingItem) return;
+    setErrorBanner(null);
+    let parsedMeta = getContentMetadata(editingItem.metadata);
+    const rawMetaJson = formData.get("metadata_json");
+    if (typeof rawMetaJson === "string" && rawMetaJson.trim()) {
+      try {
+        parsedMeta = JSON.parse(rawMetaJson);
+      } catch {
+        // Keep parsedMeta fallback
+      }
+    }
+
+    startTransition(async () => {
+      const result = await updateContentItemAction(brandSlug, editingItem.id, {
+        title: String(formData.get("title") ?? "").trim(),
+        platform: String(formData.get("platform") ?? "instagram_reel"),
+        content_type: String(formData.get("content_type") ?? "short_video"),
+        status: String(formData.get("status") ?? "idea") as ContentStatus,
+        hook: String(formData.get("hook") ?? "").trim() || null,
+        script_body: String(formData.get("script_body") ?? "").trim() || null,
+        caption: String(formData.get("caption") ?? "").trim() || null,
+        visual_notes: String(formData.get("visual_notes") ?? "").trim() || null,
+        scheduled_date:
+          String(formData.get("scheduled_date") ?? "").trim() || null,
+        published_url:
+          String(formData.get("published_url") ?? "").trim() || null,
+        metadata: parsedMeta,
+      });
+      if (!result.ok) {
+        setErrorBanner(result.error ?? "Failed to save changes.");
+        return;
+      }
+      setEditingItem(null);
+    });
+  }
+
+  function handleDelete(item: ContentItem) {
+    setErrorBanner(null);
+    startTransition(async () => {
+      const result = await deleteContentItemAction(brandSlug, item.id);
+      if (!result.ok) {
+        setErrorBanner(result.error ?? "Failed to delete item.");
+        return;
+      }
+      setEditingItem(null);
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            {brandName} — Production Pipeline
+          </h1>
+          <p className="text-sm text-slate-600">
+            Manage content from ideation through script approval, references,
+            shoot, edit Drive links, and publishing.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowCreateModal(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 shadow-sm transition w-full sm:w-auto"
+        >
+          <Plus className="h-4 w-4" />
+          New Content Item
+        </button>
+      </div>
+
+      {errorBanner && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-center justify-between gap-2">
+          <span>{errorBanner}</span>
+          <button
+            type="button"
+            onClick={() => setErrorBanner(null)}
+            className="text-rose-600 hover:text-rose-800 shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Stage summary pills */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+        {PIPELINE_STAGES.map((stage) => {
+          const active = statusFilter === stage.value;
+          return (
+            <button
+              key={stage.value}
+              type="button"
+              onClick={() =>
+                setStatusFilter(active ? "all" : stage.value)
+              }
+              className={`rounded-xl border p-3 text-left transition ${
+                active
+                  ? "border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500"
+                  : "border-slate-200 bg-white hover:border-slate-300"
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className={`h-2 w-2 rounded-full ${stage.dotClass}`} />
+                <span className="text-lg font-bold text-slate-900">
+                  {stageCounts[stage.value]}
+                </span>
+              </div>
+              <div className="mt-1 text-xs font-medium text-slate-700 truncate">
+                {stage.label}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+        <div className="relative flex-1 min-w-0">
+          <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search titles, hooks, captions..."
+            className="w-full rounded-lg border border-slate-200 pl-9 pr-3 py-1.5 text-sm focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 sm:flex items-center gap-2">
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as ContentStatus | "all")
+            }
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700"
+          >
+            <option value="all">All Stages ({items.length})</option>
+            {PIPELINE_STAGES.map((stage) => (
+              <option key={stage.value} value={stage.value}>
+                {stage.label} ({stageCounts[stage.value]})
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={platformFilter}
+            onChange={(e) => setPlatformFilter(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700"
+          >
+            <option value="all">All Platforms</option>
+            {PLATFORM_OPTIONS.map((platform) => (
+              <option key={platform.value} value={platform.value}>
+                {platform.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Items list */}
+      {filteredItems.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
+          <p className="text-sm font-medium text-slate-800">
+            No content items match this filter.
+          </p>
+          <p className="text-xs text-slate-500 mt-1">
+            Create a new idea or script to start the {brandName} production
+            pipeline.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredItems.map((item) => {
+            const meta = getContentMetadata(item.metadata);
+            const refs = meta.references ?? [];
+            const showEditingButtons =
+              item.status === "editing" ||
+              Boolean(meta.raw_data_url) ||
+              Boolean(meta.edited_draft_url);
+            const isQuickOpen = quickLinkTarget?.itemId === item.id;
+
+            return (
+              <div
+                key={item.id}
+                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-slate-300 transition space-y-3"
+              >
+                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={item.status} />
+                      <span className="text-xs font-medium text-slate-600 bg-slate-100 rounded-md px-2 py-0.5">
+                        {getPlatformLabel(item.platform)}
+                      </span>
+                      {item.scheduled_date && (
+                        <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {item.scheduled_date}
+                        </span>
+                      )}
+                      {refs.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                          <Sparkles className="h-3 w-3" />
+                          {refs.length} ref{refs.length === 1 ? "" : "s"}
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="text-base font-semibold text-slate-900 break-words">
+                      {item.title}
+                    </h3>
+
+                    {item.hook && (
+                      <p className="text-sm text-slate-600 line-clamp-2">
+                        <span className="font-medium text-slate-800">Hook:</span>{" "}
+                        {item.hook}
+                      </p>
+                    )}
+
+                    {item.client_feedback && (
+                      <div className="mt-2 inline-flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                        <MessageSquareWarning className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
+                        <span>
+                          <strong>Client Feedback:</strong>{" "}
+                          {item.client_feedback}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
+                    <select
+                      aria-label={`Change stage for ${item.title}`}
+                      disabled={isPending}
+                      value={item.status}
+                      onChange={(e) =>
+                        handleStatusChange(
+                          item.id,
+                          e.target.value as ContentStatus,
+                        )
+                      }
+                      className="flex-1 md:flex-none rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                    >
+                      {PIPELINE_STAGES.map((stage) => (
+                        <option key={stage.value} value={stage.value}>
+                          Move to: {stage.label}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => setEditingItem(item)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
+                  </div>
+                </div>
+
+                {/* Editing Stage Two-Button Drive Bar + Published Link */}
+                {(showEditingButtons || item.published_url) && (
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                    {showEditingButtons && (
+                      <>
+                        {meta.raw_data_url ? (
+                          <div className="inline-flex items-center rounded-lg border border-amber-200 bg-amber-50 overflow-hidden">
+                            <a
+                              href={meta.raw_data_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                            >
+                              <FolderOpen className="h-3.5 w-3.5 text-amber-600" />
+                              Raw Data Link
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <button
+                              type="button"
+                              title="Update Raw Data Link"
+                              onClick={() => {
+                                setQuickLinkTarget({
+                                  itemId: item.id,
+                                  field: "raw_data_url",
+                                });
+                                setQuickLinkValue(meta.raw_data_url ?? "");
+                              }}
+                              className="border-l border-amber-200 px-2 py-1.5 text-amber-700 hover:bg-amber-100"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuickLinkTarget({
+                                itemId: item.id,
+                                field: "raw_data_url",
+                              });
+                              setQuickLinkValue("");
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-amber-300 bg-amber-50/70 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                          >
+                            <FolderOpen className="h-3.5 w-3.5 text-amber-600" />
+                            + Raw Data Link (Drive)
+                          </button>
+                        )}
+
+                        {meta.edited_draft_url ? (
+                          <div className="inline-flex items-center rounded-lg border border-purple-200 bg-purple-50 overflow-hidden">
+                            <a
+                              href={meta.edited_draft_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-purple-900 hover:bg-purple-100"
+                            >
+                              <Film className="h-3.5 w-3.5 text-purple-600" />
+                              Edited Draft
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                            <button
+                              type="button"
+                              title="Update Edited Draft Link"
+                              onClick={() => {
+                                setQuickLinkTarget({
+                                  itemId: item.id,
+                                  field: "edited_draft_url",
+                                });
+                                setQuickLinkValue(meta.edited_draft_url ?? "");
+                              }}
+                              className="border-l border-purple-200 px-2 py-1.5 text-purple-700 hover:bg-purple-100"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setQuickLinkTarget({
+                                itemId: item.id,
+                                field: "edited_draft_url",
+                              });
+                              setQuickLinkValue("");
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-purple-300 bg-purple-50/70 px-2.5 py-1.5 text-xs font-semibold text-purple-900 hover:bg-purple-100"
+                          >
+                            <Film className="h-3.5 w-3.5 text-purple-600" />
+                            + Edited Draft (Drive)
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {item.published_url && (
+                      <a
+                        href={item.published_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        Final / Published Link
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {isQuickOpen && quickLinkTarget && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-700 shrink-0">
+                      {quickLinkTarget.field === "raw_data_url"
+                        ? "Raw Data Drive URL:"
+                        : "Edited Draft Drive URL:"}
+                    </span>
+                    <input
+                      type="url"
+                      value={quickLinkValue}
+                      onChange={(e) => setQuickLinkValue(e.target.value)}
+                      placeholder="https://drive.google.com/..."
+                      className="flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() =>
+                          handleQuickDriveSave(item, quickLinkTarget.field)
+                        }
+                        className="rounded-md bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuickLinkTarget(null)}
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {refs.length > 0 && (
+                  <ContentAssetsDisplay references={refs} compact />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Create Modal */}
+      {showCreateModal && (
+        <ContentFormModal
+          title="New Content Item"
+          brandSlug={brandSlug}
+          isPending={isPending}
+          onClose={() => setShowCreateModal(false)}
+          onSubmit={handleCreateSubmit}
+        />
+      )}
+
+      {/* Edit Modal */}
+      {editingItem && (
+        <ContentFormModal
+          title="Edit Content Item"
+          brandSlug={brandSlug}
+          initialItem={editingItem}
+          isPending={isPending}
+          onClose={() => setEditingItem(null)}
+          onSubmit={handleEditSubmit}
+          onDelete={() => handleDelete(editingItem)}
+        />
+      )}
+    </div>
+  );
+}
+
+interface ContentFormModalProps {
+  title: string;
+  brandSlug: string;
+  initialItem?: ContentItem;
+  isPending: boolean;
+  onClose: () => void;
+  onSubmit: (formData: FormData) => void;
+  onDelete?: () => void;
+}
+
+function ContentFormModal({
+  title,
+  brandSlug,
+  initialItem,
+  isPending,
+  onClose,
+  onSubmit,
+  onDelete,
+}: ContentFormModalProps) {
+  const initialMeta = getContentMetadata(initialItem?.metadata);
+
+  const [itemTitle, setItemTitle] = useState(initialItem?.title ?? "");
+  const [status, setStatus] = useState<ContentStatus>(
+    initialItem?.status ?? "idea",
+  );
+  const [scheduledDate, setScheduledDate] = useState(
+    initialItem?.scheduled_date ?? "",
+  );
+  const [hook, setHook] = useState(initialItem?.hook ?? "");
+  const [scriptBody, setScriptBody] = useState(initialItem?.script_body ?? "");
+  const [caption, setCaption] = useState(initialItem?.caption ?? "");
+  const [visualNotes, setVisualNotes] = useState(
+    initialItem?.visual_notes ?? "",
+  );
+  const [pillar, setPillar] = useState(initialMeta.pillar ?? "");
+  const [isWinner, setIsWinner] = useState(Boolean(initialMeta.is_winner));
+  const [complianceResult, setComplianceResult] =
+    useState<ComplianceCheckResult | null>(null);
+
+  const [references, setReferences] = useState<ContentReference[]>(
+    initialMeta.references ?? [],
+  );
+  const [rawDataUrl, setRawDataUrl] = useState(initialMeta.raw_data_url ?? "");
+  const [editedDraftUrl, setEditedDraftUrl] = useState(
+    initialMeta.edited_draft_url ?? "",
+  );
+  const [driveFolderUrl, setDriveFolderUrl] = useState(
+    initialMeta.drive_folder_url ?? "",
+  );
+
+  const [newRefTitle, setNewRefTitle] = useState("");
+  const [newRefUrl, setNewRefUrl] = useState("");
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [refError, setRefError] = useState<string | null>(null);
+
+  const metadataJson = useMemo(
+    () =>
+      JSON.stringify({
+        ...initialMeta,
+        references,
+        raw_data_url: rawDataUrl.trim() || null,
+        edited_draft_url: editedDraftUrl.trim() || null,
+        drive_folder_url: driveFolderUrl.trim() || null,
+        pillar: pillar.trim() || null,
+        is_winner: isWinner,
+      }),
+    [
+      driveFolderUrl,
+      editedDraftUrl,
+      initialMeta,
+      isWinner,
+      pillar,
+      rawDataUrl,
+      references,
+    ],
+  );
+
+  function handleRunCompliance() {
+    const result = runBrandComplianceCheck(brandSlug, {
+      title: itemTitle,
+      hook,
+      script_body: scriptBody,
+      caption,
+    });
+    setComplianceResult(result);
+  }
+
+  function handleAddLinkReference() {
+    setRefError(null);
+    const trimmedUrl = newRefUrl.trim();
+    if (!trimmedUrl) {
+      setRefError("Paste a reference link URL first.");
+      return;
+    }
+    const label = newRefTitle.trim() || trimmedUrl;
+    setReferences((prev) => [
+      ...prev,
+      {
+        id: makeRefId(),
+        type: "link",
+        title: label,
+        url: trimmedUrl,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    setNewRefTitle("");
+    setNewRefUrl("");
+  }
+
+  async function handlePhotoUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRefError(null);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setReferences((prev) => [
+        ...prev,
+        {
+          id: makeRefId(),
+          type: "image",
+          title: file.name,
+          url: dataUrl,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+    } catch (err) {
+      setRefError(
+        err instanceof Error ? err.message : "Could not attach photo.",
+      );
+    } finally {
+      e.target.value = "";
+    }
+  }
+
+  async function handleGenerateAiReference() {
+    setRefError(null);
+    if (!itemTitle.trim() && !aiPrompt.trim()) {
+      setRefError(
+        "Enter a Title or AI visual prompt before generating an AI reference.",
+      );
+      return;
+    }
+
+    setIsGeneratingAi(true);
+    try {
+      const res = await fetch("/api/ai/generate-reference", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandSlug,
+          title: itemTitle,
+          hook,
+          script_body: scriptBody,
+          visual_notes: visualNotes,
+          customPrompt: aiPrompt,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        dataUrl?: string;
+        promptUsed?: string;
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.dataUrl) {
+        setRefError(data?.error ?? "Gemini could not generate a visual.");
+        return;
+      }
+
+      setReferences((prev) => [
+        ...prev,
+        {
+          id: makeRefId(),
+          type: "ai_visual",
+          title: aiPrompt.trim() || `${itemTitle.trim() || "Concept"} Visual`,
+          url: data.dataUrl!,
+          prompt: data.promptUsed,
+          created_at: new Date().toISOString(),
+        },
+      ]);
+      setAiPrompt("");
+    } catch {
+      setRefError("Network error while generating Gemini visual reference.");
+    } finally {
+      setIsGeneratingAi(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-2 sm:p-4">
+      <div className="w-full max-w-2xl max-h-[92vh] rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 sm:px-6 py-4 shrink-0">
+          <h2 className="text-base sm:text-lg font-semibold text-slate-900">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-600 p-1"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form
+          action={onSubmit}
+          className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
+        >
+          <input type="hidden" name="metadata_json" value={metadataJson} />
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Title *
+            </label>
+            <input
+              name="title"
+              required
+              value={itemTitle}
+              onChange={(e) => setItemTitle(e.target.value)}
+              placeholder="e.g. Why XRF verification proves real zinc biofortification"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Platform
+              </label>
+              <select
+                name="platform"
+                defaultValue={initialItem?.platform ?? "instagram_reel"}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                {PLATFORM_OPTIONS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Content Type
+              </label>
+              <select
+                name="content_type"
+                defaultValue={initialItem?.content_type ?? "short_video"}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                {CONTENT_TYPE_OPTIONS.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Pipeline Stage
+              </label>
+              <select
+                name="status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ContentStatus)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                {PIPELINE_STAGES.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Scheduled Date
+              </label>
+              <DatePickerPopover
+                name="scheduled_date"
+                value={scheduledDate}
+                onChange={setScheduledDate}
+                placeholder="Pick publish date..."
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Published / Final Render Link
+              </label>
+              <input
+                type="url"
+                name="published_url"
+                defaultValue={initialItem?.published_url ?? ""}
+                placeholder="https://instagram.com/reel/..."
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Content Pillar / Product
+              </label>
+              <select
+                value={pillar}
+                onChange={(e) => setPillar(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="">Select pillar...</option>
+                {CONTENT_PILLAR_OPTIONS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-end pb-1.5">
+              <label className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-semibold text-amber-900 cursor-pointer w-full">
+                <input
+                  type="checkbox"
+                  checked={isWinner}
+                  onChange={(e) => setIsWinner(e.target.checked)}
+                  className="rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                />
+                <Award className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                Mark as Top Performer / Winner Hook
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Hook (First 3 Seconds)
+            </label>
+            <textarea
+              name="hook"
+              rows={2}
+              value={hook}
+              onChange={(e) => setHook(e.target.value)}
+              placeholder="Opening hook to stop the scroll..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Script Body
+            </label>
+            <textarea
+              name="script_body"
+              rows={4}
+              value={scriptBody}
+              onChange={(e) => setScriptBody(e.target.value)}
+              placeholder="Scene-by-scene spoken script (seed/soil level biofortified, XRF lab-verified)..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Hinglish Caption (2–5 word frames, lowercase, no punctuation)
+            </label>
+            <textarea
+              name="caption"
+              rows={3}
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              placeholder="roti wahi\nnutrition double..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          {/* One-Click Brand Compliance Gate */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                Brand Compliance &amp; Hinglish Gate
+              </span>
+              <button
+                type="button"
+                onClick={handleRunCompliance}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 transition"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Run Compliance Check
+              </button>
+            </div>
+
+            {complianceResult && (
+              <div
+                className={`rounded-lg border p-2.5 text-xs ${
+                  complianceResult.status === "PASS"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-amber-300 bg-amber-50 text-amber-950"
+                }`}
+              >
+                {complianceResult.status === "PASS" ? (
+                  <p className="inline-flex items-center gap-1.5 font-semibold">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    PASS — Ready for client review (biofortification, XRF &amp; Hinglish checks clean).
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    <p className="inline-flex items-center gap-1.5 font-semibold text-amber-900">
+                      <AlertTriangle className="h-4 w-4 text-amber-600" />
+                      NEEDS REVISION ({complianceResult.flags.length} flag
+                      {complianceResult.flags.length === 1 ? "" : "s"})
+                    </p>
+                    <ul className="space-y-1 list-disc pl-4">
+                      {complianceResult.flags.map((flag, idx) => (
+                        <li key={`${flag.phrase}-${idx}`}>
+                          <strong>&ldquo;{flag.phrase}&rdquo;:</strong>{" "}
+                          {flag.reason} <em>Fix: {flag.suggestion}</em>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Visual / Shoot Notes
+            </label>
+            <textarea
+              name="visual_notes"
+              rows={2}
+              value={visualNotes}
+              onChange={(e) => setVisualNotes(e.target.value)}
+              placeholder="Kitchen lighting, XRF lab close-up, warm earth tones..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          {/* References Section */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                  References (Photos, Links & AI Visuals)
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Attach moodboard links, upload photos, or generate a visual
+                  frame with Gemini.
+                </p>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100">
+                <ImagePlus className="h-3.5 w-3.5 text-emerald-600" />
+                Attach Photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {refError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {refError}
+              </div>
+            )}
+
+            {/* Add Link Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+              <input
+                type="text"
+                value={newRefTitle}
+                onChange={(e) => setNewRefTitle(e.target.value)}
+                placeholder="Reference label"
+                className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="url"
+                value={newRefUrl}
+                onChange={(e) => setNewRefUrl(e.target.value)}
+                placeholder="https://instagram.com/... or article link"
+                className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+              <button
+                type="button"
+                onClick={handleAddLinkReference}
+                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                <Link2 className="h-3.5 w-3.5" />
+                Add Link
+              </button>
+            </div>
+
+            {/* Generate AI Reference Row */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+              <input
+                type="text"
+                value={aiPrompt}
+                onChange={(e) => setAiPrompt(e.target.value)}
+                placeholder="Optional AI art direction (or leave blank to use Title + Hook)..."
+                className="flex-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={isGeneratingAi}
+                onClick={handleGenerateAiReference}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 shrink-0"
+              >
+                {isGeneratingAi ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+                    Generate AI Reference
+                  </>
+                )}
+              </button>
+            </div>
+
+            {references.length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                {references.map((ref) => (
+                  <div
+                    key={ref.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {(ref.type === "image" || ref.type === "ai_visual") && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={ref.url}
+                          alt={ref.title}
+                          className="h-9 w-9 rounded object-cover shrink-0 bg-slate-100"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <span className="font-semibold text-slate-800 block truncate">
+                          {ref.title}
+                        </span>
+                        <span className="text-[10px] text-slate-500 uppercase">
+                          {ref.type === "ai_visual"
+                            ? "Gemini AI Visual"
+                            : ref.type}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReferences((prev) =>
+                          prev.filter((item) => item.id !== ref.id),
+                        )
+                      }
+                      aria-label={`Remove ${ref.title}`}
+                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Editing Stage Google Drive Links */}
+          <div
+            className={`rounded-xl border p-3.5 space-y-3 ${
+              status === "editing"
+                ? "border-purple-300 bg-purple-50/60"
+                : "border-slate-200 bg-slate-50/50"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                Editing & Delivery Links (Google Drive)
+              </h3>
+              {status === "editing" && (
+                <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
+                  Active in Editing Stage
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Raw Data Link (Drive)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="url"
+                    value={rawDataUrl}
+                    onChange={(e) => setRawDataUrl(e.target.value)}
+                    placeholder="https://drive.google.com/drive/folders/..."
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  {rawDataUrl && (
+                    <a
+                      href={rawDataUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Open Raw Data Drive Link"
+                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:text-emerald-700 shrink-0"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Edited Draft (Google Drive)
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="url"
+                    value={editedDraftUrl}
+                    onChange={(e) => setEditedDraftUrl(e.target.value)}
+                    placeholder="https://drive.google.com/file/d/..."
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  {editedDraftUrl && (
+                    <a
+                      href={editedDraftUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Open Edited Draft Drive Link"
+                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:text-purple-700 shrink-0"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Content Drive Folder URL (optional)
+              </label>
+              <input
+                type="url"
+                value={driveFolderUrl}
+                onChange={(e) => setDriveFolderUrl(e.target.value)}
+                placeholder="https://drive.google.com/drive/folders/..."
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 sticky bottom-0 bg-white pb-1">
+            <div>
+              {onDelete && (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={onDelete}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                Save
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

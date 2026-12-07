@@ -1,0 +1,298 @@
+import { GoogleGenAI } from "@google/genai";
+import type { Brand, BrandDoc, ChatPortal, ChatRole } from "@/types/database";
+
+const MAX_TOOL_ITERATIONS = 6;
+const MAX_HISTORY_TURNS = 12;
+
+export class GeminiConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GeminiConfigError";
+  }
+}
+
+export interface GeminiFunctionTool {
+  type: "function";
+  name: string;
+  description: string;
+  parameters: {
+    type: "object";
+    properties: Record<string, unknown>;
+    required?: string[];
+  };
+}
+
+export interface ExecutedToolCall {
+  name: string;
+  args: Record<string, unknown>;
+  ok: boolean;
+  summary: string;
+}
+
+export interface ToolExecutionOutcome {
+  result: unknown;
+  summary: string;
+  ok?: boolean;
+  mutated?: boolean;
+}
+
+export type ToolExecutor = (
+  name: string,
+  args: Record<string, unknown>,
+) => Promise<ToolExecutionOutcome>;
+
+export function getGeminiModelName(): string {
+  // Default to gemini-3.8-flash per gemini-api-dev guidelines (superseding deprecated gemini-2.5-flash),
+  // while permitting deployment override via GEMINI_MODEL.
+  return process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+}
+
+export function getGenAIClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    throw new GeminiConfigError(
+      "GEMINI_API_KEY is not configured on the server. Add it to apps/web/.env.local to enable AI chat.",
+    );
+  }
+  return new GoogleGenAI({ apiKey });
+}
+
+export function buildBrandSystemPrompt({
+  brand,
+  portal,
+  brandDocs,
+}: {
+  brand: Brand;
+  portal: ChatPortal;
+  brandDocs: Pick<BrandDoc, "title" | "doc_type" | "content">[];
+}): string {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const isBetterNutrition = brand.slug === "better-nutrition";
+
+  const docsSummary =
+    brandDocs.length > 0
+      ? brandDocs
+          .slice(0, 6)
+          .map(
+            (doc) =>
+              `- [${doc.doc_type}] ${doc.title}: ${doc.content.slice(0, 400).replace(/\s+/g, " ")}`,
+          )
+          .join("\n")
+      : "No brand docs cached yet; rely on search_brand_docs tool if available.";
+
+  const betterNutritionGuardrails = isBetterNutrition
+    ? `
+BRAND GUARDRAILS FOR BETTER NUTRITION (STRICT):
+1. Always describe Better Nutrition products as naturally biofortified at the seed/soil level and XRF lab-verified.
+2. NEVER claim or imply products are "artificially fortified", "chemically enriched", or "sprayed with nutrients".
+3. When writing Hinglish short-form captions or Reel frame copy: keep text lowercase (capitalizing only key nouns/brand terms if needed), strip trailing punctuation, and break copy into punchy 2-5 word frames.`
+    : "";
+
+  const portalRoleSection =
+    portal === "internal"
+      ? `ROLE & CAPABILITIES (INTERNAL AGENCY ASSISTANT):
+You are the TAThouse AI Co-Pilot helping the creative team manage ${brand.name} (${brand.slug}).
+- You have READ and WRITE access via tools: you can query the content calendar, search brand brain docs, inspect weekly research/analytics reports, create new content items (add_content_item), and update item statuses/feedback (update_content_status).
+- Use tools proactively whenever asked about real calendar items, brand guidelines, reports, or when asked to create/update content.
+- Never invent dates, metrics, or statuses that were not returned by a tool.
+- When you mutate data (adding or updating a content item), state clearly what changed (title, platform, status, scheduled date).`
+      : `ROLE & CAPABILITIES (CLIENT PORTAL ASSISTANT — STRICT READ-ONLY):
+You are the Client Brand Partner Assistant for ${brand.name} inside their private Client Portal.
+- You have STRICT READ-ONLY access to ${brand.name}'s approved/active production data, scripts, and client-visible reports.
+- NEVER reveal, speculate about, or mention internal agency brainstorming items (status = 'idea') or non-client-visible internal reports.
+- You CANNOT modify content items, approve scripts, or change statuses directly. If the client wants to approve a script or request edits, politely direct them to the "Scripts to Review" tab to click "Approve" or "Request Edits".
+- Always verify facts with your read-only tools before answering. Only report metrics, dates, and scripts returned by tools.`;
+
+  return `Current Date: ${todayIso}
+Active Brand: ${brand.name} (slug: ${brand.slug}, industry: ${brand.industry ?? "Consumer Brand"})
+Website: ${brand.website_url ?? "N/A"}
+
+${portalRoleSection}
+${betterNutritionGuardrails}
+
+BRAND CONTEXT SNAPSHOT:
+${docsSummary}`;
+}
+
+export function formatConversationInput(
+  history: Array<{ role: ChatRole; content: string }>,
+  latestUserMessage: string,
+): string {
+  const recent = history
+    .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim())
+    .slice(-MAX_HISTORY_TURNS);
+
+  if (recent.length === 0) {
+    return latestUserMessage;
+  }
+
+  const transcript = recent
+    .map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.content.trim()}`)
+    .join("\n\n");
+
+  return `Previous conversation context:\n${transcript}\n\nCurrent User Message:\n${latestUserMessage}`;
+}
+
+interface ExtractedFunctionCall {
+  id: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+function extractFunctionCalls(steps: unknown[] | undefined): ExtractedFunctionCall[] {
+  if (!Array.isArray(steps)) return [];
+
+  const calls: ExtractedFunctionCall[] = [];
+  for (const step of steps) {
+    if (!step || typeof step !== "object") continue;
+    const candidate = step as Record<string, unknown>;
+    if (candidate.type === "function_call" && typeof candidate.name === "string") {
+      calls.push({
+        id:
+          typeof candidate.id === "string" && candidate.id.length > 0
+            ? candidate.id
+            : `call_${calls.length + 1}`,
+        name: candidate.name,
+        arguments:
+          candidate.arguments && typeof candidate.arguments === "object"
+            ? (candidate.arguments as Record<string, unknown>)
+            : {},
+      });
+    }
+  }
+  return calls;
+}
+
+function extractOutputText(interaction: {
+  output_text?: string;
+  steps?: unknown[];
+}): string {
+  if (typeof interaction.output_text === "string" && interaction.output_text.trim()) {
+    return interaction.output_text.trim();
+  }
+
+  if (!Array.isArray(interaction.steps)) {
+    return "";
+  }
+
+  const textChunks: string[] = [];
+  for (const step of interaction.steps) {
+    if (!step || typeof step !== "object") continue;
+    const s = step as Record<string, unknown>;
+    if (s.type === "model_output" && Array.isArray(s.content)) {
+      for (const block of s.content) {
+        if (
+          block &&
+          typeof block === "object" &&
+          (block as Record<string, unknown>).type === "text" &&
+          typeof (block as Record<string, unknown>).text === "string"
+        ) {
+          textChunks.push((block as Record<string, unknown>).text as string);
+        }
+      }
+    }
+  }
+
+  return textChunks.join("\n").trim();
+}
+
+export async function runGeminiToolLoop({
+  systemInstruction,
+  tools,
+  history,
+  userMessage,
+  executeTool,
+  model = getGeminiModelName(),
+}: {
+  systemInstruction: string;
+  tools: GeminiFunctionTool[];
+  history: Array<{ role: ChatRole; content: string }>;
+  userMessage: string;
+  executeTool: ToolExecutor;
+  model?: string;
+}): Promise<{
+  replyText: string;
+  toolCalls: ExecutedToolCall[];
+  mutated: boolean;
+  model: string;
+}> {
+  const client = getGenAIClient();
+  const executedToolCalls: ExecutedToolCall[] = [];
+  let mutated = false;
+
+  let interaction = await client.interactions.create({
+    model,
+    system_instruction: systemInstruction,
+    tools,
+    input: formatConversationInput(history, userMessage),
+    store: true,
+  });
+
+  for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
+    const calls = extractFunctionCalls(interaction.steps);
+    if (calls.length === 0) {
+      break;
+    }
+
+    const resultSteps = await Promise.all(
+      calls.map(async (call) => {
+        try {
+          const outcome = await executeTool(call.name, call.arguments);
+          const ok = outcome.ok ?? true;
+          if (outcome.mutated) {
+            mutated = true;
+          }
+          executedToolCalls.push({
+            name: call.name,
+            args: call.arguments,
+            ok,
+            summary: outcome.summary,
+          });
+          return {
+            type: "function_result" as const,
+            call_id: call.id,
+            name: call.name,
+            is_error: !ok,
+            result: JSON.stringify(outcome.result),
+          };
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : "Tool execution failed.";
+          executedToolCalls.push({
+            name: call.name,
+            args: call.arguments,
+            ok: false,
+            summary: message,
+          });
+          return {
+            type: "function_result" as const,
+            call_id: call.id,
+            name: call.name,
+            is_error: true,
+            result: JSON.stringify({ error: message }),
+          };
+        }
+      }),
+    );
+
+    interaction = await client.interactions.create({
+      model,
+      system_instruction: systemInstruction,
+      tools,
+      previous_interaction_id: interaction.id,
+      input: resultSteps,
+      store: true,
+    });
+  }
+
+  const replyText =
+    extractOutputText(interaction) ||
+    "I completed the request, though no additional text response was generated.";
+
+  return {
+    replyText,
+    toolCalls: executedToolCalls,
+    mutated,
+    model,
+  };
+}

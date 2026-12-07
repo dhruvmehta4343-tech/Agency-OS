@@ -1,0 +1,46 @@
+import type { ReactNode } from "react";
+import { PortalChatDrawer } from "@/components/portal-chat-drawer";
+import { PortalNav } from "@/components/portal-nav";
+import { requireClientPortalAccess } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+interface PortalLayoutProps {
+  children: ReactNode;
+  params: Promise<{ brandSlug: string }>;
+}
+
+export default async function ClientPortalLayout({
+  children,
+  params,
+}: PortalLayoutProps) {
+  const { brandSlug } = await params;
+  const { context, brand, isAgencyPreview } =
+    await requireClientPortalAccess(brandSlug);
+
+  const supabase = await createClient();
+  const { count: pendingReviewCount } = await supabase
+    .from("content_items")
+    .select("id", { count: "exact", head: true })
+    .eq("brand_id", brand.id)
+    .eq("status", "client_review");
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      <PortalNav
+        brand={brand}
+        userEmail={context.email}
+        isAgencyPreview={isAgencyPreview}
+        pendingReviewCount={pendingReviewCount ?? 0}
+      />
+      <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6">
+        {children}
+      </main>
+      <PortalChatDrawer
+        mode="client"
+        brand={{ id: brand.id, slug: brand.slug, name: brand.name }}
+      />
+    </div>
+  );
+}

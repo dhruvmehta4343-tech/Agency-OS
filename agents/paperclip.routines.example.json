@@ -1,0 +1,35 @@
+{
+  "mcpServers": {
+    "agency-os-supabase": {
+      "command": "python",
+      "args": ["packages/mcp-server/server.py"],
+      "env": {
+        "MCP_TRANSPORT": "stdio"
+      }
+    }
+  },
+  "routines": [
+    {
+      "id": "monday-weekly-research",
+      "schedule": "0 9 * * 1",
+      "command": "python agents/researcher/run.py --brand better-nutrition --seed-ideas 3",
+      "requiresApprovalGate": false,
+      "description": "Monday 9:00 AM: Sync research report and seed internal idea backlog."
+    },
+    {
+      "id": "monday-scriptwriter-drafts",
+      "schedule": "30 9 * * 1",
+      "command": "python agents/scriptwriter/run.py --brand better-nutrition --limit 3",
+      "requiresApprovalGate": true,
+      "approvalNote": "Human agency lead reviews drafted Hinglish scripts before flipping status from drafting -> client_review.",
+      "description": "Monday 9:30 AM: Draft scripts from ideas into status='drafting'."
+    },
+    {
+      "id": "friday-weekly-analytics",
+      "schedule": "0 17 * * 5",
+      "command": "python agents/analytics/run.py --brand better-nutrition --days 7",
+      "requiresApprovalGate": false,
+      "description": "Friday 5:00 PM: Compile weekly production & performance analytics report."
+    }
+  ]
+}
