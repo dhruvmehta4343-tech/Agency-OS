@@ -207,7 +207,7 @@ export function PortalNav({
             {!isAgencyPreview && (
               <Link
                 href={`/login?mode=internal&next=${encodeURIComponent(`/${brand.slug}/tracker`)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 shadow-xs transition whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 shadow-xs transition whitespace-nowrap"
               >
                 <LogIn className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Login as Internal User</span>
@@ -228,7 +228,7 @@ export function PortalNav({
           </div>
         </div>
 
-        <nav className="flex lg:hidden items-center gap-1 pb-2 overflow-x-auto">
+        <nav className="flex lg:hidden items-center gap-1 pb-2 overflow-x-auto no-scrollbar">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname.startsWith(item.href);

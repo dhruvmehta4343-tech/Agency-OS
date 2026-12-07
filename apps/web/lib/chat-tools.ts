@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { PIPELINE_STAGES } from "@/lib/constants";
 import {
   GeminiConfigError,
+  GeminiQuotaError,
   type GeminiFunctionTool,
   type ToolExecutionOutcome,
 } from "@/lib/gemini";
@@ -221,6 +222,9 @@ export function asLimitedInt(value: unknown, fallback: number, max = 30): number
 export function buildChatErrorResponse(error: unknown) {
   if (error instanceof GeminiConfigError) {
     return NextResponse.json({ error: error.message }, { status: 503 });
+  }
+  if (error instanceof GeminiQuotaError) {
+    return NextResponse.json({ error: error.message }, { status: 429 });
   }
   const message =
     error instanceof Error ? error.message : "Unexpected chat error occurred.";

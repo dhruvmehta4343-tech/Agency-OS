@@ -22,10 +22,10 @@ export function PortalChatDrawer({ mode, brand }: PortalChatDrawerProps) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm font-medium text-white shadow-lg transition-transform hover:scale-[1.02] ${
+        className={`fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full border px-4 py-3 text-sm font-medium text-white shadow-lg transition-transform hover:scale-[1.02] ${
           mode === "internal"
-            ? "bg-slate-900 hover:bg-slate-800"
-            : "bg-emerald-700 hover:bg-emerald-800"
+            ? "border-slate-700 bg-slate-900 hover:bg-slate-800 dark:border-emerald-500/40 dark:bg-slate-800 dark:hover:bg-slate-700"
+            : "border-emerald-600 bg-emerald-700 hover:bg-emerald-800"
         }`}
       >
         <MessageSquare className="h-4 w-4" />

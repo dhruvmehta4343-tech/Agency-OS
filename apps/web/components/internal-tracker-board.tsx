@@ -1697,7 +1697,7 @@ function ContentFormModal({
                   type="button"
                   disabled={isGeneratingAi}
                   onClick={handleGenerateAiReference}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:opacity-50 shrink-0"
                 >
                   {isGeneratingAi ? (
                     <>
