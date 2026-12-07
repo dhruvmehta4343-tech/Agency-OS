@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireClientPortalAccess } from "@/lib/auth";
+import { recordActivityNotification } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ClientActionResult {
@@ -31,6 +32,16 @@ export async function approveScriptAction(
     return { ok: false, error: error.message };
   }
 
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "script_approved",
+    title: "Client approved script",
+    description: `${brand.name} (${itemId.slice(0, 8)}) approved in Client Portal.`,
+    metadata: { contentItemId: itemId, brandSlug },
+  });
+
   revalidatePath(`/portal/${brandSlug}/scripts`);
   revalidatePath(`/portal/${brandSlug}/tracker`);
   revalidatePath(`/${brandSlug}/tracker`);
@@ -51,7 +62,7 @@ export async function requestEditsAction(
     };
   }
 
-  const { brand } = await requireClientPortalAccess(brandSlug);
+  const { brand, context } = await requireClientPortalAccess(brandSlug);
   const supabase = await createClient();
 
   const { error } = await supabase
@@ -68,6 +79,16 @@ export async function requestEditsAction(
   if (error) {
     return { ok: false, error: error.message };
   }
+
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "edits_requested",
+    title: "Client requested script edits",
+    description: `${brand.name}: "${trimmed.slice(0, 120)}"`,
+    metadata: { contentItemId: itemId, brandSlug },
+  });
 
   revalidatePath(`/portal/${brandSlug}/scripts`);
   revalidatePath(`/portal/${brandSlug}/tracker`);

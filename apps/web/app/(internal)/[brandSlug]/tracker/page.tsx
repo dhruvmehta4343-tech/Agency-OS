@@ -1,5 +1,6 @@
 import { InternalTrackerBoard } from "@/components/internal-tracker-board";
 import { requireAgencyAccess } from "@/lib/auth";
+import { parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import type { ContentItem } from "@/types/database";
 
@@ -25,8 +26,10 @@ export default async function InternalTrackerPage({
 
   return (
     <InternalTrackerBoard
+      brandId={brand.id}
       brandSlug={brand.slug}
       brandName={brand.name}
+      aiEnabled={parseBrandAISettings(brand.settings).ai_enabled}
       items={items ?? []}
     />
   );

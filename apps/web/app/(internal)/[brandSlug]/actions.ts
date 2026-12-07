@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAgencyAccess } from "@/lib/auth";
 import {
   sendReportEmailDigest,
   syncContentToGoogleCalendar,
 } from "@/lib/integrations/google-workspace";
+import { recordActivityNotification } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ContentItem,
@@ -18,6 +19,9 @@ import type {
 export interface ActionResult {
   ok: boolean;
   error?: string;
+  conflict?: boolean;
+  updatedAt?: string;
+  serverItem?: ContentItem;
 }
 
 function revalidateBrandRoutes(brandSlug: string) {
@@ -111,6 +115,16 @@ export async function createContentItemAction(
     }).catch(() => null);
   }
 
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "content_created",
+    title: `Created content: ${title}`,
+    description: `${brand.name} • ${platform} (${status.replace(/_/g, " ")})`,
+    metadata: { contentItemId: created?.id ?? null, brandSlug },
+  });
+
   revalidateBrandRoutes(brandSlug);
   return { ok: true };
 }
@@ -130,13 +144,41 @@ export async function updateContentItemAction(
     scheduled_date?: string | null;
     published_url?: string | null;
     metadata?: ContentMetadata;
+    expected_updated_at?: string;
   },
 ): Promise<ActionResult> {
-  const { brand } = await requireAgencyAccess(brandSlug);
+  const { brand, context } = await requireAgencyAccess(brandSlug);
   const supabase = await createClient();
 
-  let payload: Record<string, unknown> = { ...updates };
-  if (updates.metadata) {
+  const { expected_updated_at, ...cleanUpdates } = updates;
+
+  // Optimistic Concurrency Control: prevent silent overwrite when multiple team members edit simultaneously
+  if (expected_updated_at) {
+    const { data: currentRow } = await supabase
+      .from("content_items")
+      .select("*")
+      .eq("id", itemId)
+      .eq("brand_id", brand.id)
+      .maybeSingle<ContentItem>();
+
+    if (
+      currentRow &&
+      currentRow.updated_at &&
+      currentRow.updated_at !== expected_updated_at
+    ) {
+      return {
+        ok: false,
+        conflict: true,
+        error:
+          "Another team member saved newer edits to this item while you were editing.",
+        updatedAt: currentRow.updated_at,
+        serverItem: currentRow,
+      };
+    }
+  }
+
+  let payload: Record<string, unknown> = { ...cleanUpdates };
+  if (cleanUpdates.metadata) {
     const { data: current } = await supabase
       .from("content_items")
       .select("metadata")
@@ -145,10 +187,10 @@ export async function updateContentItemAction(
       .maybeSingle<{ metadata: Record<string, unknown> }>();
 
     payload = {
-      ...updates,
+      ...cleanUpdates,
       metadata: {
         ...(current?.metadata ?? {}),
-        ...updates.metadata,
+        ...cleanUpdates.metadata,
       },
     };
   }
@@ -158,11 +200,20 @@ export async function updateContentItemAction(
     .update(payload)
     .eq("id", itemId)
     .eq("brand_id", brand.id)
-    .select("id, title, platform, status, hook, scheduled_date, metadata")
+    .select(
+      "id, title, platform, status, hook, scheduled_date, metadata, updated_at",
+    )
     .single<
       Pick<
         ContentItem,
-        "id" | "title" | "platform" | "status" | "hook" | "scheduled_date" | "metadata"
+        | "id"
+        | "title"
+        | "platform"
+        | "status"
+        | "hook"
+        | "scheduled_date"
+        | "metadata"
+        | "updated_at"
       >
     >();
 
@@ -170,7 +221,7 @@ export async function updateContentItemAction(
     return { ok: false, error: error.message };
   }
 
-  if (updated?.scheduled_date && updates.scheduled_date !== undefined) {
+  if (updated?.scheduled_date && cleanUpdates.scheduled_date !== undefined) {
     await syncContentToGoogleCalendar({
       brandId: brand.id,
       brandName: brand.name,
@@ -178,15 +229,31 @@ export async function updateContentItemAction(
     }).catch(() => null);
   }
 
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "content_updated",
+    title: `Updated content: ${updated?.title ?? itemId}`,
+    description: cleanUpdates.status
+      ? `${brand.name} moved stage to ${cleanUpdates.status.replace(/_/g, " ")}`
+      : `${brand.name} content details updated`,
+    metadata: {
+      contentItemId: itemId,
+      brandSlug,
+      status: cleanUpdates.status ?? null,
+    },
+  });
+
   revalidateBrandRoutes(brandSlug);
-  return { ok: true };
+  return { ok: true, updatedAt: updated?.updated_at };
 }
 
 export async function deleteContentItemAction(
   brandSlug: string,
   itemId: string,
 ): Promise<ActionResult> {
-  const { brand } = await requireAgencyAccess(brandSlug);
+  const { brand, context } = await requireAgencyAccess(brandSlug);
   const supabase = await createClient();
 
   const { error } = await supabase
@@ -198,6 +265,16 @@ export async function deleteContentItemAction(
   if (error) {
     return { ok: false, error: error.message };
   }
+
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "content_deleted",
+    title: "Deleted content item",
+    description: `${brand.name} (${itemId.slice(0, 8)})`,
+    metadata: { contentItemId: itemId, brandSlug },
+  });
 
   revalidateBrandRoutes(brandSlug);
   return { ok: true };
@@ -274,6 +351,16 @@ export async function createReportAction(
     }).catch(() => null);
   }
 
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "report_published",
+    title: `Report saved: ${title}`,
+    description: `${brand.name} • ${reportType.replace(/_/g, " ")}${isClientVisible ? " (Client Visible)" : ""}`,
+    metadata: { brandSlug, reportType, isClientVisible },
+  });
+
   revalidateBrandRoutes(brandSlug);
   return { ok: true };
 }
@@ -342,6 +429,16 @@ export async function saveIntegrationConfigAction(
   if (error) {
     return { ok: false, error: error.message };
   }
+
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "integration_updated",
+    title: `Updated ${provider.replace(/_/g, " ")} settings`,
+    description: `${brand.name} integration configuration saved.`,
+    metadata: { brandSlug, provider },
+  });
 
   revalidateBrandRoutes(brandSlug);
   return { ok: true };

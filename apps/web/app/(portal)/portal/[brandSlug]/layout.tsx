@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PortalChatDrawer } from "@/components/portal-chat-drawer";
 import { PortalNav } from "@/components/portal-nav";
 import { requireClientPortalAccess } from "@/lib/auth";
+import { parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function ClientPortalLayout({
   const { brandSlug } = await params;
   const { context, brand, isAgencyPreview } =
     await requireClientPortalAccess(brandSlug);
+  const aiEnabled = parseBrandAISettings(brand.settings).ai_enabled;
 
   const supabase = await createClient();
   const { count: pendingReviewCount } = await supabase
@@ -27,7 +29,7 @@ export default async function ClientPortalLayout({
     .eq("status", "client_review");
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
       <PortalNav
         brand={brand}
         userEmail={context.email}
@@ -37,10 +39,12 @@ export default async function ClientPortalLayout({
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6">
         {children}
       </main>
-      <PortalChatDrawer
-        mode="client"
-        brand={{ id: brand.id, slug: brand.slug, name: brand.name }}
-      />
+      {aiEnabled && (
+        <PortalChatDrawer
+          mode="client"
+          brand={{ id: brand.id, slug: brand.slug, name: brand.name }}
+        />
+      )}
     </div>
   );
 }
