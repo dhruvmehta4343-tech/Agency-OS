@@ -8,12 +8,14 @@ interface LoginFormProps {
   isConfigured: boolean;
   nextPath?: string;
   isInternalMode?: boolean;
+  brandSlug?: string;
 }
 
 export function LoginForm({
   isConfigured,
   nextPath,
   isInternalMode = false,
+  brandSlug,
 }: LoginFormProps) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -34,6 +36,9 @@ export function LoginForm({
       const callbackUrl = new URL("/auth/callback", window.location.origin);
       if (nextPath && nextPath.startsWith("/")) {
         callbackUrl.searchParams.set("next", nextPath);
+      }
+      if (brandSlug) {
+        callbackUrl.searchParams.set("brand", brandSlug);
       }
 
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
@@ -119,7 +124,7 @@ export function LoginForm({
             autoComplete="username"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            placeholder="1234 or you@tathouse.co"
+            placeholder="you@tathouse.co"
             className="w-full rounded-lg border border-slate-700 bg-slate-950/70 pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
           />
         </div>
@@ -141,7 +146,7 @@ export function LoginForm({
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="1234"
+            placeholder="••••••••"
             className="w-full rounded-lg border border-slate-700 bg-slate-950/70 pl-9 pr-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
           />
         </div>

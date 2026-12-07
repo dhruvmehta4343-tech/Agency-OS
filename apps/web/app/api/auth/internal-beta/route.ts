@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getAllBrandsCached, parseUserPreferences } from "@/lib/settings";
 import { getDefaultBrandSlug, getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import type { UserPreferences } from "@/types/database";
 
 export async function POST(request: NextRequest) {
   const { isConfigured } = getSupabaseEnv();
@@ -55,9 +57,13 @@ export async function POST(request: NextRequest) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, brand_id")
+    .select("role, brand_id, preferences")
     .eq("id", data.user.id)
-    .maybeSingle<{ role: string; brand_id: string | null }>();
+    .maybeSingle<{
+      role: string;
+      brand_id: string | null;
+      preferences?: Partial<UserPreferences>;
+    }>();
 
   if (!profile) {
     return NextResponse.json({
@@ -66,17 +72,36 @@ export async function POST(request: NextRequest) {
   }
 
   const defaultSlug = getDefaultBrandSlug();
+  const prefs = parseUserPreferences(profile.preferences);
 
   if (profile.role === "agency_admin" || profile.role === "agency_member") {
     const requestedNext = body?.nextPath?.trim();
-    const destination =
+    let destination = "/home";
+
+    if (
       requestedNext &&
       requestedNext.startsWith("/") &&
-      !requestedNext.startsWith("/login")
-        ? requestedNext
-        : `/${defaultSlug}/tracker`;
+      !requestedNext.startsWith("/login") &&
+      !requestedNext.startsWith("/b/")
+    ) {
+      destination = requestedNext;
+    } else if (prefs.default_landing === "resume_last") {
+      const lastSlug = request.cookies.get("tathouse_last_brand")?.value;
+      if (lastSlug) {
+        const brands = await getAllBrandsCached();
+        if (brands.some((b) => b.slug === lastSlug)) {
+          destination = `/${lastSlug}/tracker`;
+        }
+      }
+    }
 
-    return NextResponse.json({ redirectTo: destination });
+    const res = NextResponse.json({ redirectTo: destination });
+    res.cookies.set("tathouse_theme", prefs.theme, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+    });
+    return res;
   }
 
   if (profile.role === "client" && profile.brand_id) {
@@ -86,9 +111,15 @@ export async function POST(request: NextRequest) {
       .eq("id", profile.brand_id)
       .maybeSingle<{ slug: string }>();
 
-    return NextResponse.json({
+    const res = NextResponse.json({
       redirectTo: `/portal/${brand?.slug ?? defaultSlug}/scripts`,
     });
+    res.cookies.set("tathouse_theme", prefs.theme, {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 365,
+      sameSite: "lax",
+    });
+    return res;
   }
 
   return NextResponse.json({ redirectTo: `/portal/${defaultSlug}/scripts` });
