@@ -200,7 +200,7 @@ export function InternalNav({
             </div>
           </div>
 
-          <nav className="flex lg:hidden items-center gap-1 pb-2 overflow-x-auto">
+          <nav className="flex lg:hidden items-center gap-1 pb-2 overflow-x-auto no-scrollbar">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname.startsWith(item.href);

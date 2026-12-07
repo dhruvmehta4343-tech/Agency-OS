@@ -250,7 +250,7 @@ export function BrandChatPanel({
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
               mode === "internal"
-                ? "bg-slate-900 text-emerald-400"
+                ? "bg-slate-900 dark:bg-emerald-950 dark:border dark:border-emerald-700/60 text-emerald-400"
                 : "bg-emerald-700 text-white"
             }`}
           >
@@ -372,7 +372,7 @@ export function BrandChatPanel({
                 <div
                   className={`max-w-[85%] space-y-1.5 rounded-xl px-3.5 py-2.5 text-sm ${
                     isUser
-                      ? "bg-slate-900 text-white"
+                      ? "bg-slate-900 dark:bg-emerald-700 text-white"
                       : "border border-slate-200 bg-white text-slate-800 shadow-xs"
                   }`}
                 >
