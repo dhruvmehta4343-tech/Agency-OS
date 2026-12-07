@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { ImageDropzone } from "@/components/image-dropzone";
 import { IntegrationsConsole } from "@/components/integrations-console";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import { useTheme } from "@/components/theme-provider";
 import type { ConvertedWebPResult } from "@/lib/image-webp";
 import {
@@ -392,12 +393,17 @@ export function SettingsHub({
               Back to All Brands Home
             </Link>
           )}
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            {brand ? `${brand.name} — Settings` : "TAThouse Platform Settings"}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Configure personal appearance, brand AI cadence, Workspace integrations, and security access.
-          </p>
+          <div className="flex items-center gap-3">
+            {!brand && <TAThouseLogo variant="adaptive" size="md" />}
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                {brand ? `${brand.name} — Settings` : "TAThouse Platform Settings"}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                Configure personal appearance, brand AI cadence, Workspace integrations, and security access.
+              </p>
+            </div>
+          </div>
         </div>
 
         <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">

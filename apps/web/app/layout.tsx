@@ -8,6 +8,11 @@ export const metadata: Metadata = {
   title: "TAThouse — Multi-Tenant Creative Operations",
   description:
     "Automated social media workflow, script review, and analytics platform for Better Nutrition and TAThouse partner brands.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+    apple: "/logos/tathouse-badge.svg",
+  },
 };
 
 export default async function RootLayout({

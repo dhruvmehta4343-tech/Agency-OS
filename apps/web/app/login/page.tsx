@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Layers3, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft } from "lucide-react";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import {
   getSessionContext,
   isAgencyRole,
@@ -83,9 +84,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 className="h-11 w-11 rounded-xl object-cover border border-slate-700 bg-white shrink-0"
               />
             ) : (
-              <div className="h-11 w-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
-                <Layers3 className="h-6 w-6" />
-              </div>
+              <TAThouseLogo variant="badge" size="lg" />
             )}
             <div>
               <h1 className="text-xl font-semibold tracking-tight text-white">
@@ -149,8 +148,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           brandSlug={targetBrand?.slug ?? brandSlugParam}
         />
 
-        <div className="mt-6 pt-5 border-t border-slate-800 flex items-start gap-2.5 text-xs text-slate-400">
-          <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+        <div className="mt-6 pt-5 border-t border-slate-800 flex items-center gap-3 text-xs text-slate-400">
+          <TAThouseLogo variant="mono" size="xs" className="invert opacity-90" />
           <p>
             Authorized team members and brand partners are routed automatically
             to their scoped TAThouse workspace.

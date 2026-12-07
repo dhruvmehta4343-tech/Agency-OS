@@ -12,6 +12,7 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import type { BrandInvite, UserRole } from "@/types/database";
 
 interface ShareMember {
@@ -180,14 +181,17 @@ export function ShareBrandModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-4">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
-              Share &ldquo;{brand.name}&rdquo;
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Invite clients or teammates via Gmail and manage workspace link access
-            </p>
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-5 py-4 gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <TAThouseLogo variant="adaptive" size="sm" />
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
+                Share &ldquo;{brand.name}&rdquo;
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Invite clients or teammates via Gmail and manage workspace link access
+              </p>
+            </div>
           </div>
           <button
             type="button"

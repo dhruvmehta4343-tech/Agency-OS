@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PortalChatDrawer } from "@/components/portal-chat-drawer";
 import { PortalNav } from "@/components/portal-nav";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import { requireClientPortalAccess } from "@/lib/auth";
 import { parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
@@ -39,6 +40,15 @@ export default async function ClientPortalLayout({
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6">
         {children}
       </main>
+      <footer className="border-t border-slate-200/70 dark:border-slate-800/80 py-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl flex items-center justify-center sm:justify-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>Powered by</span>
+          <TAThouseLogo variant="adaptive" size="xs" />
+          <span className="font-semibold text-slate-700 dark:text-slate-300">
+            TAThouse
+          </span>
+        </div>
+      </footer>
       {aiEnabled && (
         <PortalChatDrawer
           mode="client"

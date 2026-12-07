@@ -10,13 +10,13 @@ import {
   ExternalLink,
   FileBarChart2,
   KanbanSquare,
-  Layers3,
   LogOut,
   Settings,
   Share2,
 } from "lucide-react";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { ShareBrandModal } from "@/components/share-brand-modal";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import { parseBrandAISettings } from "@/lib/settings";
 import type { Brand, UserRole } from "@/types/database";
 
@@ -91,9 +91,7 @@ export function InternalNav({
                 title="All Brands Home"
                 className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100 shrink-0"
               >
-                <div className="h-9 w-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-                  <Layers3 className="h-5 w-5" />
-                </div>
+                <TAThouseLogo variant="badge" size="md" />
                 <div className="hidden sm:block">
                   <span className="text-sm font-semibold tracking-tight block leading-none">
                     TAThouse

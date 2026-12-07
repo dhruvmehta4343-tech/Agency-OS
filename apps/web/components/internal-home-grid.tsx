@@ -8,7 +8,6 @@ import {
   Calendar,
   CheckSquare,
   ExternalLink,
-  Layers3,
   Loader2,
   LogOut,
   Plus,
@@ -21,6 +20,7 @@ import {
 import { ImageDropzone } from "@/components/image-dropzone";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { ShareBrandModal } from "@/components/share-brand-modal";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import type { ConvertedWebPResult } from "@/lib/image-webp";
 import { parseBrandAISettings } from "@/lib/settings";
 import type { Brand, UserRole } from "@/types/database";
@@ -177,9 +177,7 @@ export function InternalHomeGrid({
       <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="h-9 w-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-xs">
-              <Layers3 className="h-5 w-5" />
-            </div>
+            <TAThouseLogo variant="badge" size="md" />
             <div>
               <p className="text-sm font-bold leading-tight">TAThouse</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
