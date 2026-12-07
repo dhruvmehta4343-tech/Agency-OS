@@ -6,6 +6,7 @@ import {
   Bot,
   CheckCircle2,
   Loader2,
+  RotateCcw,
   Send,
   ShieldCheck,
   Sparkles,
@@ -22,6 +23,12 @@ interface ToolCallBadge {
   summary?: string;
 }
 
+interface RecommendedAction {
+  label: string;
+  description: string;
+  prompt: string;
+}
+
 interface BrandChatPanelProps {
   mode: ChatPortal;
   brand: {
@@ -33,18 +40,51 @@ interface BrandChatPanelProps {
   onClose?: () => void;
 }
 
-const INTERNAL_PROMPTS = [
-  "What is on our content calendar right now?",
-  "Draft a Hinglish reel about Better Nutrition 2X Zinc & Iron atta and save it to drafting",
-  "Summarize the latest weekly research and analytics reports",
-  "What compliance phrases are banned for Better Nutrition?",
+const INTERNAL_RECOMMENDED_ACTIONS: RecommendedAction[] = [
+  {
+    label: "Review Content Calendar",
+    description: "Check scheduled posts and upcoming dates",
+    prompt: "What is currently scheduled on our content calendar?",
+  },
+  {
+    label: "Draft New Reel Script",
+    description: "Create a biofortified atta script & caption in drafting",
+    prompt:
+      "Draft a short-form Reel script and caption about Better Nutrition 2X Zinc & Iron atta and save it to drafting",
+  },
+  {
+    label: "Summarize Latest Reports",
+    description: "Digest weekly research and analytics metrics",
+    prompt: "Summarize the latest weekly research and analytics reports",
+  },
+  {
+    label: "Check Brand Compliance",
+    description: "List banned phrases and approved positioning terms",
+    prompt: "What compliance claims are banned vs approved for Better Nutrition?",
+  },
 ];
 
-const CLIENT_PROMPTS = [
-  "Which scripts are ready for my review?",
-  "Give me an update on our production progress",
-  "Summarize our latest client-visible analytics report",
-  "Explain our XRF lab-verified biofortification positioning",
+const CLIENT_RECOMMENDED_ACTIONS: RecommendedAction[] = [
+  {
+    label: "Scripts Ready for Sign-Off",
+    description: "See scripts awaiting your approval or feedback",
+    prompt: "Which scripts are ready for my review right now?",
+  },
+  {
+    label: "Live Production Status",
+    description: "Track shoots, edits, and scheduled publish dates",
+    prompt: "Give me an update on our active production progress",
+  },
+  {
+    label: "Summarize Client Reports",
+    description: "Recap latest analytics and research findings",
+    prompt: "Summarize our latest client-visible analytics and research reports",
+  },
+  {
+    label: "Brand Positioning Overview",
+    description: "Review XRF verification & product claims",
+    prompt: "Explain our XRF lab-verified biofortification positioning",
+  },
 ];
 
 function parseToolCalls(raw: unknown[] | null | undefined): ToolCallBadge[] {
@@ -61,63 +101,68 @@ export function BrandChatPanel({
   onClose,
 }: BrandChatPanelProps) {
   const router = useRouter();
+  const storageKey = `tathouse-session-chat:${mode}:${brand.slug}`;
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
-  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const endpoint =
     mode === "internal" ? "/api/chat/internal" : "/api/chat/client";
-  const quickPrompts = mode === "internal" ? INTERNAL_PROMPTS : CLIENT_PROMPTS;
+  const recommendedActions =
+    mode === "internal"
+      ? INTERNAL_RECOMMENDED_ACTIONS
+      : CLIENT_RECOMMENDED_ACTIONS;
 
+  // Hydrate strictly from browser sessionStorage (cleared automatically when session ends)
   useEffect(() => {
-    let active = true;
-
-    async function loadHistory() {
-      setIsLoadingHistory(true);
-      setError(null);
-      try {
-        const res = await fetch(
-          `${endpoint}?brandSlug=${encodeURIComponent(brand.slug)}`,
-          { cache: "no-store" },
-        );
-        const data = (await res.json().catch(() => null)) as {
-          messages?: ChatMessage[];
-          error?: string;
-        } | null;
-
-        if (!active) return;
-
-        if (!res.ok) {
-          setError(data?.error ?? "Unable to load chat history.");
-          setMessages([]);
-        } else {
-          setMessages(data?.messages ?? []);
-        }
-      } catch {
-        if (active) {
-          setError("Network error while loading conversation.");
-        }
-      } finally {
-        if (active) {
-          setIsLoadingHistory(false);
+    try {
+      const saved = window.sessionStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as unknown;
+        if (Array.isArray(parsed)) {
+          setMessages(parsed as ChatMessage[]);
+          return;
         }
       }
+      setMessages([]);
+    } catch {
+      setMessages([]);
     }
+  }, [storageKey]);
 
-    loadHistory();
-    return () => {
-      active = false;
-    };
-  }, [brand.slug, endpoint]);
+  useEffect(() => {
+    try {
+      if (messages.length === 0) {
+        window.sessionStorage.removeItem(storageKey);
+      } else {
+        window.sessionStorage.setItem(
+          storageKey,
+          JSON.stringify(messages.slice(-30)),
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [messages, storageKey]);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, isSending]);
+
+  function handleResetSession() {
+    setMessages([]);
+    setError(null);
+    try {
+      window.sessionStorage.removeItem(storageKey);
+    } catch {
+      // Ignore
+    }
+  }
 
   async function sendMessage(textToSend?: string) {
     const trimmed = (textToSend ?? input).trim();
@@ -128,6 +173,11 @@ export function BrandChatPanel({
     if (!textToSend) {
       setInput("");
     }
+
+    const sessionHistory = messages
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .slice(-12)
+      .map((m) => ({ role: m.role, content: m.content }));
 
     const optimisticId = `optimistic-${Date.now()}`;
     const optimisticUser: ChatMessage = {
@@ -150,6 +200,7 @@ export function BrandChatPanel({
         body: JSON.stringify({
           brandSlug: brand.slug,
           message: trimmed,
+          sessionHistory,
         }),
       });
 
@@ -188,14 +239,16 @@ export function BrandChatPanel({
   return (
     <div
       className={`flex flex-col rounded-xl border bg-white shadow-sm ${
-        compact ? "h-full border-0 shadow-none" : "h-[calc(100vh-12rem)] min-h-[520px] border-slate-200"
+        compact
+          ? "h-full border-0 shadow-none"
+          : "h-[calc(100vh-12rem)] min-h-[520px] border-slate-200"
       }`}
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
               mode === "internal"
                 ? "bg-slate-900 text-emerald-400"
                 : "bg-emerald-700 text-white"
@@ -203,20 +256,33 @@ export function BrandChatPanel({
           >
             <Bot className="h-4 w-4" />
           </div>
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-slate-900 truncate">
               {mode === "internal"
-                ? `${brand.name} — Agency Co-Pilot`
+                ? `${brand.name} — TAThouse Co-Pilot`
                 : `${brand.name} — Brand Assistant`}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 truncate">
               {mode === "internal"
-                ? "Read & Write access · Calendar, Brand Brain & Script Drafting"
-                : "Scoped Read-Only · Progress, Review Scripts & Visible Reports"}
+                ? "Session chat · Read & Write access"
+                : "Session chat · Read-Only portal scope"}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={handleResetSession}
+              title="Clear session chat and show Recommended Actions"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span className="hidden sm:inline">Reset</span>
+            </button>
+          )}
+
           <span
             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
               mode === "internal"
@@ -249,42 +315,41 @@ export function BrandChatPanel({
         </div>
       </div>
 
-      {/* Transcript */}
+      {/* Transcript / Recommended Actions */}
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-slate-50/50"
       >
-        {isLoadingHistory ? (
-          <div className="flex h-full items-center justify-center text-sm text-slate-500 gap-2">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Loading conversation...
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center text-center py-8 px-2 space-y-4">
-            <div className="rounded-full bg-emerald-50 p-3 text-emerald-700">
-              <Sparkles className="h-6 w-6" />
-            </div>
-            <div className="max-w-md space-y-1">
+        {messages.length === 0 ? (
+          <div className="flex flex-col justify-center py-4 space-y-4 max-w-xl mx-auto">
+            <div className="text-center space-y-1.5">
+              <div className="inline-flex rounded-full bg-emerald-50 p-2.5 text-emerald-700">
+                <Sparkles className="h-5 w-5" />
+              </div>
               <h3 className="text-sm font-semibold text-slate-900">
-                {mode === "internal"
-                  ? "Ask Gemini to manage this brand's pipeline"
-                  : `Ask about ${brand.name}'s active content & reports`}
+                Recommended Actions
               </h3>
               <p className="text-xs text-slate-500">
                 {mode === "internal"
-                  ? "Search brand positioning, review weekly reports, draft compliant Hinglish scripts, or add items straight to the calendar."
-                  : "Check what scripts await approval, inspect live shoot/edit progress, or summarize client-visible analytics."}
+                  ? "Quick session shortcuts to inspect the pipeline, draft compliant scripts, or review reports."
+                  : `Session-only assistant for ${brand.name}. Choose a recommended action or ask anything below.`}
               </p>
             </div>
-            <div className="flex flex-wrap justify-center gap-2 max-w-lg">
-              {quickPrompts.map((prompt) => (
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {recommendedActions.map((action) => (
                 <button
-                  key={prompt}
+                  key={action.label}
                   type="button"
-                  onClick={() => sendMessage(prompt)}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-left text-xs text-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40 transition-colors"
+                  onClick={() => sendMessage(action.prompt)}
+                  className="rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-emerald-500 hover:bg-emerald-50/40 transition shadow-xs"
                 >
-                  {prompt}
+                  <div className="text-xs font-semibold text-slate-900">
+                    {action.label}
+                  </div>
+                  <div className="mt-1 text-[11px] text-slate-500 leading-snug">
+                    {action.description}
+                  </div>
                 </button>
               ))}
             </div>
@@ -395,7 +460,7 @@ export function BrandChatPanel({
             }}
             placeholder={
               mode === "internal"
-                ? `Message ${brand.name} Co-Pilot (Shift+Enter for new line)...`
+                ? `Message ${brand.name} Co-Pilot...`
                 : `Ask about ${brand.name} scripts, status, or reports...`
             }
             disabled={isSending}

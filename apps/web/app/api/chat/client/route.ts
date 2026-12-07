@@ -19,6 +19,7 @@ import {
   type GeminiFunctionTool,
   type ToolExecutionOutcome,
 } from "@/lib/gemini";
+import { getBrandDocsCached, parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import type { Brand, ContentStatus, ReportType } from "@/types/database";
 
@@ -380,6 +381,7 @@ export async function POST(request: NextRequest) {
     const body = (await request.json().catch(() => null)) as {
       brandSlug?: string;
       message?: string;
+      sessionHistory?: Array<{ role: "user" | "assistant"; content: string }>;
     } | null;
 
     const userMessageText = body?.message?.trim() ?? "";
@@ -394,18 +396,32 @@ export async function POST(request: NextRequest) {
     if ("error" in resolved) return resolved.error;
 
     const { context, supabase, brand } = resolved;
+    if (!parseBrandAISettings(brand.settings).ai_enabled) {
+      return NextResponse.json(
+        { error: "AI Assistant is turned off for this brand by Admin." },
+        { status: 403 },
+      );
+    }
+
     // Explicit locked brand ID passed to all tool executions and DB operations.
     const lockedBrandId = brand.id;
 
-    const [historyBeforeTurn, brandDocs] = await Promise.all([
-      fetchChatHistory(supabase, {
-        brandId: lockedBrandId,
-        portal: "client",
-        userId: context.userId,
-        limit: 24,
-      }),
-      fetchBrandDocsSnapshot(supabase, lockedBrandId),
-    ]);
+    const historyBeforeTurn = Array.isArray(body?.sessionHistory)
+      ? body.sessionHistory
+          .filter(
+            (m) =>
+              m &&
+              (m.role === "user" || m.role === "assistant") &&
+              typeof m.content === "string",
+          )
+          .slice(-12)
+      : [];
+
+    const cachedDocs = await getBrandDocsCached(lockedBrandId);
+    const brandDocs =
+      cachedDocs.length > 0
+        ? cachedDocs
+        : await fetchBrandDocsSnapshot(supabase, lockedBrandId);
 
     const userMessage = await insertChatMessage(supabase, {
       brandId: lockedBrandId,
