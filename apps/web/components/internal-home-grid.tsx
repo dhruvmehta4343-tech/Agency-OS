@@ -492,15 +492,19 @@ export function InternalHomeGrid({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Website (optional)
+                    Website or Instagram URL (optional)
                   </label>
                   <input
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     value={newWebsite}
                     onChange={(e) => setNewWebsite(e.target.value)}
-                    placeholder="https://..."
+                    placeholder="https://brand.com or instagram.com/..."
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
                   />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Creation stays instant. AI extracts brand logo, pillars &amp; compliance rules in the background.
+                  </p>
                 </div>
               </div>
 

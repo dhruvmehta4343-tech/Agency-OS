@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
 import {
@@ -18,28 +19,61 @@ export async function GET(request: NextRequest) {
 
   const code = request.nextUrl.searchParams.get("code");
   const rawState = request.nextUrl.searchParams.get("state") ?? "";
+  const cookieNonce = request.cookies.get("google_oauth_nonce")?.value ?? "";
   let brandSlug = "better-nutrition";
+  let stateNonce = "";
   try {
     const parsed = JSON.parse(
       Buffer.from(rawState, "base64url").toString("utf-8"),
-    ) as { brandSlug?: string };
-    if (parsed.brandSlug) brandSlug = parsed.brandSlug;
+    ) as { brandSlug?: string; nonce?: string };
+    if (parsed.brandSlug && /^[a-z0-9-]+$/i.test(parsed.brandSlug)) {
+      brandSlug = parsed.brandSlug;
+    }
+    if (typeof parsed.nonce === "string") {
+      stateNonce = parsed.nonce;
+    }
   } catch {
-    // Fallback to default brand slug
+    // Fallback leaves stateNonce blank -> rejected below
   }
 
   const dest = request.nextUrl.clone();
-  dest.pathname = `/${brandSlug}/integrations`;
+  dest.pathname = `/${brandSlug}/settings`;
+
+  const clearNonceCookie = (res: NextResponse) => {
+    res.cookies.set("google_oauth_nonce", "", {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/api/integrations/google/callback",
+      maxAge: 0,
+    });
+    return res;
+  };
+
+  const nonceMatches =
+    cookieNonce.length >= 16 &&
+    stateNonce.length === cookieNonce.length &&
+    crypto.timingSafeEqual(
+      Buffer.from(cookieNonce),
+      Buffer.from(stateNonce),
+    );
+
+  if (!nonceMatches) {
+    dest.search =
+      "?tab=integrations&error=Invalid%20or%20expired%20Google%20OAuth%20state.%20Please%20try%20again.";
+    return clearNonceCookie(NextResponse.redirect(dest));
+  }
 
   if (!code) {
-    dest.search = "?error=Google%20authorization%20cancelled";
-    return NextResponse.redirect(dest);
+    dest.search = "?tab=integrations&error=Google%20authorization%20cancelled";
+    return clearNonceCookie(NextResponse.redirect(dest));
   }
 
   try {
+    const origin =
+      process.env.NEXT_PUBLIC_APP_URL?.trim() || request.nextUrl.origin;
     const tokens = await exchangeGoogleWorkspaceCode({
       code,
-      redirectUri: `${request.nextUrl.origin}/api/integrations/google/callback`,
+      redirectUri: `${origin}/api/integrations/google/callback`,
     });
 
     const supabase = await createClient();
@@ -103,12 +137,12 @@ export async function GET(request: NextRequest) {
       metadata: { brandSlug, provider: "google_workspace" },
     });
 
-    dest.search = "?connected=google";
-    return NextResponse.redirect(dest);
+    dest.search = "?tab=integrations&connected=google";
+    return clearNonceCookie(NextResponse.redirect(dest));
   } catch (err) {
     const msg =
       err instanceof Error ? err.message : "Google Workspace connection failed.";
-    dest.search = `?error=${encodeURIComponent(msg)}`;
-    return NextResponse.redirect(dest);
+    dest.search = `?tab=integrations&error=${encodeURIComponent(msg)}`;
+    return clearNonceCookie(NextResponse.redirect(dest));
   }
 }

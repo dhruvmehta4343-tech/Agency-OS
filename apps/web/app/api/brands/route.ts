@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
+import { trainBrandFromWebsite } from "@/lib/brand-scraper";
 import { recordActivityNotification } from "@/lib/notifications";
 import {
   DEFAULT_BRAND_AI_SETTINGS,
@@ -188,6 +189,23 @@ export async function POST(request: NextRequest) {
     description: `${context.email} added ${brand.name} (/${brand.slug}) to TAThouse.`,
     metadata: { brandSlug: brand.slug },
   });
+
+  if (brand.website_url) {
+    after(async () => {
+      try {
+        await trainBrandFromWebsite({
+          brandId: brand.id,
+          brandSlug: brand.slug,
+          websiteUrl: brand.website_url,
+          overwriteLogo: !brand.logo_url,
+          actorId: context.userId,
+          actorEmail: context.email,
+        });
+      } catch (err) {
+        console.error("Background website training error:", err);
+      }
+    });
+  }
 
   return NextResponse.json({ brand }, { status: 201 });
 }

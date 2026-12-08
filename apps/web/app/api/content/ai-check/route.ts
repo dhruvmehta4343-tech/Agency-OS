@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
+import { parseBrandComplianceProfile } from "@/lib/compliance";
 import {
   GeminiConfigError,
   GeminiQuotaError,
@@ -56,14 +57,31 @@ export async function POST(request: NextRequest) {
 
   const docs = await getBrandDocsCached(brand.id);
   const docsContext = docs
-    .slice(0, 4)
-    .map((d) => `### ${d.title}\n${d.content.slice(0, 1200)}`)
+    .slice(0, 10)
+    .map((d) => `### ${d.title}\n${d.content.slice(0, 1400)}`)
     .join("\n\n");
+
+  const { pillars, rules } = parseBrandComplianceProfile(
+    brand.settings,
+    brand.slug,
+  );
+  const rulesContext =
+    rules.length > 0
+      ? rules
+          .map(
+            (r) =>
+              `- AVOID "${r.phrase}" (${r.reason}) -> USE "${r.suggestion}"`,
+          )
+          .join("\n")
+      : "";
 
   const prompt = [
     `You are the Senior Copy & Fact Editor for "${brand.name}".`,
-    "Review the draft content item below for grammar, spelling, clarity, hook strength, and factual accuracy against the verified brand knowledge base.",
+    "Review the draft content item below for grammar, spelling, clarity, hook strength, and factual accuracy against the verified brand knowledge base and compliance rules.",
     "Do NOT invent claims not supported by the brand knowledge base.",
+    "",
+    `BRAND PILLARS: ${pillars.join(", ")}`,
+    rulesContext ? `\nBRAND COMPLIANCE GUARDRAILS:\n${rulesContext}` : "",
     "",
     "BRAND KNOWLEDGE BASE:",
     docsContext || `Brand: ${brand.name} (${brand.industry ?? "Partner brand"})`,

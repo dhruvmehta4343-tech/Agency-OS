@@ -475,13 +475,17 @@ export async function sendRawGmailMessage({
   subject: string;
   body: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  if (recipients.length === 0) {
+  const sanitizedRecipients = recipients
+    .map((r) => r.replace(/[\r\n]/g, "").trim())
+    .filter((r) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r));
+  if (sanitizedRecipients.length === 0) {
     return { ok: true };
   }
+  const safeSubject = subject.replace(/[\r\n]+/g, " ").trim().slice(0, 200);
 
   const rawEmail = [
-    `To: ${recipients.join(", ")}`,
-    `Subject: ${subject}`,
+    `To: ${sanitizedRecipients.join(", ")}`,
+    `Subject: ${safeSubject}`,
     "Content-Type: text/plain; charset=utf-8",
     "",
     body,

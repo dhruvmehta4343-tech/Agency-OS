@@ -25,8 +25,8 @@ from supabase_helpers import (  # noqa: E402
 
 
 def get_gemini_model() -> str:
-    """Return configured Gemini model, defaulting to gemini-3.8-flash per gemini-api-dev."""
-    return (os.getenv("GEMINI_MODEL") or "").strip() or "gemini-3.8-flash"
+    """Return configured Gemini model, defaulting to gemini-2.5-flash for low-cost worker runs."""
+    return (os.getenv("GEMINI_MODEL") or "").strip() or "gemini-2.5-flash"
 
 
 def add_common_worker_args(parser: argparse.ArgumentParser) -> None:
@@ -112,15 +112,96 @@ def _strip_json_fences(raw_text: str) -> str:
     return cleaned
 
 
+def _resolve_freellmapi_config() -> tuple[str, str, str]:
+    """Return (base_url, api_key, model) for local FreeLLMAPI gateway."""
+    base_url = (os.getenv("FREELLMAPI_BASE_URL") or "http://127.0.0.1:31415/v1").strip().rstrip("/")
+    model = (os.getenv("FREELLMAPI_MODEL") or "auto").strip() or "auto"
+    api_key = (os.getenv("FREELLMAPI_API_KEY") or "").strip()
+    if not api_key:
+        claude_settings = Path.home() / ".claude" / "settings.json"
+        if claude_settings.exists():
+            try:
+                cfg = json.loads(claude_settings.read_text(encoding="utf-8"))
+                api_key = str(cfg.get("env", {}).get("ANTHROPIC_AUTH_TOKEN", "")).strip()
+            except Exception:
+                api_key = ""
+    return base_url, api_key, model
+
+
+def _generate_freellmapi_json(
+    system_instruction: str,
+    user_prompt: str,
+    response_schema: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Call local FreeLLMAPI OpenAI-compatible endpoint and parse JSON object."""
+    import urllib.request
+
+    base_url, api_key, model = _resolve_freellmapi_config()
+    if not api_key:
+        raise RuntimeError(
+            "FREELLMAPI_API_KEY is missing and no token was found in ~/.claude/settings.json."
+        )
+
+    schema_note = ""
+    if response_schema is not None:
+        schema_note = (
+            "\n\nReturn ONLY a valid JSON object matching this schema:\n"
+            f"{json.dumps(response_schema)}"
+        )
+
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system_instruction + schema_note},
+            {"role": "user", "content": user_prompt},
+        ],
+        "response_format": {"type": "json_object"},
+        "temperature": 0.4,
+    }
+    req = urllib.request.Request(
+        f"{base_url}/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+
+    choices = body.get("choices") or []
+    if not choices:
+        raise ValueError(f"Empty choices from FreeLLMAPI: {body}")
+    text = str(choices[0].get("message", {}).get("content") or "")
+    parsed = json.loads(_strip_json_fences(text))
+    if not isinstance(parsed, dict):
+        raise ValueError("Expected JSON object response from FreeLLMAPI.")
+    return parsed
+
+
 def generate_gemini_json(
     system_instruction: str,
     user_prompt: str,
     response_schema: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Call Google GenAI Interactions API and parse structured JSON output."""
+    """Call Google GenAI Interactions API (with optional FreeLLMAPI local fallback)."""
     load_repo_env()
+    provider = (os.getenv("LLM_PROVIDER") or "gemini").strip().lower()
+    fallback_enabled = (os.getenv("FREELLMAPI_FALLBACK") or "true").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+    if provider == "freellmapi":
+        return _generate_freellmapi_json(system_instruction, user_prompt, response_schema)
+
     api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
+        if fallback_enabled:
+            return _generate_freellmapi_json(system_instruction, user_prompt, response_schema)
         raise RuntimeError(
             "GEMINI_API_KEY is missing. Set it in .env before executing agent generation."
         )
@@ -137,7 +218,13 @@ def generate_gemini_json(
     if response_schema is not None:
         kwargs["response_format"] = response_schema
 
-    interaction = genai_client.interactions.create(**kwargs)
+    try:
+        interaction = genai_client.interactions.create(**kwargs)
+    except Exception as exc:
+        if not fallback_enabled:
+            raise
+        print(f"[agents/common] Gemini call failed ({exc}); falling back to FreeLLMAPI...")
+        return _generate_freellmapi_json(system_instruction, user_prompt, response_schema)
 
     text = getattr(interaction, "output_text", None) or ""
     if not text and getattr(interaction, "steps", None):

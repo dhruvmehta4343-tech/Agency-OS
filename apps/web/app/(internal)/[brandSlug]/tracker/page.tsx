@@ -29,6 +29,7 @@ export default async function InternalTrackerPage({
       brandId={brand.id}
       brandSlug={brand.slug}
       brandName={brand.name}
+      brandSettings={brand.settings}
       aiEnabled={parseBrandAISettings(brand.settings).ai_enabled}
       items={items ?? []}
     />

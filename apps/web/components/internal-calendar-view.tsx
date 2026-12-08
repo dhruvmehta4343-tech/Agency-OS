@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Calendar as CalendarIcon,
   CalendarDays,
   ChevronLeft,
@@ -30,6 +32,7 @@ interface InternalCalendarViewProps {
   brandSlug: string;
   brandName: string;
   items: ContentItem[];
+  readOnly?: boolean;
 }
 
 function getMonthDays(year: number, monthIndex: number) {
@@ -56,6 +59,7 @@ export function InternalCalendarView({
   brandSlug,
   brandName,
   items,
+  readOnly = false,
 }: InternalCalendarViewProps) {
   const now = new Date();
   const [cursor, setCursor] = useState({
@@ -143,13 +147,23 @@ export function InternalCalendarView({
             {brandName} — Content Calendar
           </h1>
           <p className="text-sm text-slate-600">
-            Click any scheduled post to inspect the idea, references, edited
-            draft, or final render link. Includes Indian festivals &amp; health
-            days.
+            {readOnly
+              ? "View scheduled content, Indian festivals & health days, and preview approved deliverables."
+              : "Click any scheduled post to inspect the idea, references, edited draft, or final render link. Includes Indian festivals & health days."}
           </p>
         </div>
 
-        <div className="inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-sm w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          {readOnly && (
+            <Link
+              href={`/portal/${brandSlug}/scripts`}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-sm transition"
+            >
+              Review Scripts
+              <ArrowRight className="h-3.5 w-3.5 text-emerald-600" />
+            </Link>
+          )}
+          <div className="inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-sm flex-1 sm:flex-initial">
           <button
             type="button"
             onClick={() => shiftMonth(-1)}
@@ -169,6 +183,7 @@ export function InternalCalendarView({
           >
             <ChevronRight className="h-4 w-4" />
           </button>
+          </div>
         </div>
       </div>
 
@@ -198,7 +213,11 @@ export function InternalCalendarView({
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Desktop & Tablet Month Grid */}
-        <section className="hidden md:block lg:col-span-3 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <section
+          className={`hidden md:block ${
+            readOnly ? "lg:col-span-4" : "lg:col-span-3"
+          } rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden`}
+        >
           <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold text-slate-600">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
               <div key={day} className="py-2.5">
@@ -325,8 +344,9 @@ export function InternalCalendarView({
           )}
         </section>
 
-        {/* Unscheduled Queue */}
-        <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm h-fit space-y-3">
+        {/* Unscheduled Queue (Internal Agency Only) */}
+        {!readOnly && (
+          <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm h-fit space-y-3">
           <div className="flex items-center gap-2">
             <Clock className="h-4 w-4 text-amber-600" />
             <h2 className="text-sm font-semibold text-slate-900">
@@ -385,13 +405,15 @@ export function InternalCalendarView({
               ))}
             </div>
           )}
-        </aside>
+          </aside>
+        )}
       </div>
 
       {/* Click-to-Inspect Calendar Content Card Modal */}
       {selectedItem && (
         <CalendarDetailModal
           item={selectedItem}
+          readOnly={readOnly}
           onClose={() => setSelectedItem(null)}
         />
       )}
@@ -401,9 +423,11 @@ export function InternalCalendarView({
 
 function CalendarDetailModal({
   item,
+  readOnly = false,
   onClose,
 }: {
   item: ContentItem;
+  readOnly?: boolean;
   onClose: () => void;
 }) {
   const meta = getContentMetadata(item.metadata);
@@ -458,26 +482,32 @@ function CalendarDetailModal({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Highlighted Stage Deliverable Links */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <FolderOpen className="h-3.5 w-3.5 text-amber-600" />
-                Raw Data (Drive)
-              </span>
-              {meta.raw_data_url ? (
-                <a
-                  href={meta.raw_data_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 hover:underline"
-                >
-                  Open Raw Footage
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              ) : (
-                <p className="text-xs text-slate-400">Not attached yet</p>
-              )}
-            </div>
+          <div
+            className={`grid grid-cols-1 ${
+              readOnly ? "sm:grid-cols-2" : "sm:grid-cols-3"
+            } gap-2.5`}
+          >
+            {!readOnly && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <FolderOpen className="h-3.5 w-3.5 text-amber-600" />
+                  Raw Data (Drive)
+                </span>
+                {meta.raw_data_url ? (
+                  <a
+                    href={meta.raw_data_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 hover:underline"
+                  >
+                    Open Raw Footage
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <p className="text-xs text-slate-400">Not attached yet</p>
+                )}
+              </div>
+            )}
 
             <div className="rounded-xl border border-purple-200/80 bg-purple-50/50 p-3 space-y-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-700 flex items-center gap-1">
@@ -573,6 +603,7 @@ function CalendarDetailModal({
             rawDataUrl={meta.raw_data_url}
             editedDraftUrl={meta.edited_draft_url}
             publishedUrl={item.published_url}
+            isClientView={readOnly}
           />
         </div>
       </div>
