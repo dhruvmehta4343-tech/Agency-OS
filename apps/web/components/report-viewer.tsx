@@ -1,4 +1,5 @@
 import { Calendar, Eye, EyeOff } from "lucide-react";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import { REPORT_TYPE_LABELS } from "@/lib/constants";
 import type { Report } from "@/types/database";
 
@@ -56,7 +57,16 @@ export function ReportCard({
             <p className="text-sm text-slate-600">{report.summary}</p>
           )}
         </div>
-        {visibilityAction && <div>{visibilityAction}</div>}
+        <div className="flex items-center gap-2 shrink-0">
+          {visibilityAction && <div>{visibilityAction}</div>}
+          <span
+            title="Prepared by TAThouse"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600"
+          >
+            <TAThouseLogo variant="adaptive" size="xs" />
+            <span>TAThouse</span>
+          </span>
+        </div>
       </div>
 
       {metricsEntries.length > 0 && (

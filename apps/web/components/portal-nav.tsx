@@ -8,6 +8,7 @@ import {
   Archive,
   ArrowLeft,
   Bot,
+  CalendarDays,
   CheckSquare,
   FileBarChart2,
   Globe,
@@ -52,6 +53,11 @@ export function PortalNav({
       href: `/portal/${brand.slug}/tracker`,
       label: "Progress",
       icon: Activity,
+    },
+    {
+      href: `/portal/${brand.slug}/calendar`,
+      label: "Calendar",
+      icon: CalendarDays,
     },
     {
       href: `/portal/${brand.slug}/library`,
