@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Bot,
@@ -11,6 +12,7 @@ import {
   Monitor,
   Moon,
   PlugZap,
+  RefreshCw,
   Save,
   ShieldCheck,
   Sparkles,
@@ -20,6 +22,7 @@ import {
 } from "lucide-react";
 import { ImageDropzone } from "@/components/image-dropzone";
 import { IntegrationsConsole } from "@/components/integrations-console";
+import { TAThouseLogo } from "@/components/tathouse-logo";
 import { useTheme } from "@/components/theme-provider";
 import type { ConvertedWebPResult } from "@/lib/image-webp";
 import {
@@ -72,6 +75,7 @@ export function SettingsHub({
   flashMessage,
   flashError,
 }: SettingsHubProps) {
+  const router = useRouter();
   const isAgency = mode !== "client_portal";
   const isAdmin = userRole === "agency_admin";
   const { setTheme: applyClientTheme } = useTheme();
@@ -95,6 +99,7 @@ export function SettingsHub({
   const [notice, setNotice] = useState<string | null>(flashMessage ?? null);
   const [error, setError] = useState<string | null>(flashError ?? null);
   const [saving, setSaving] = useState(false);
+  const [trainingWebsite, setTrainingWebsite] = useState(false);
 
   // User Preferences state
   const initPrefs = parseUserPreferences(initialPreferences);
@@ -275,6 +280,55 @@ export function SettingsHub({
     }
   }
 
+  async function handleTrainFromWebsite() {
+    if (!brand) return;
+    const trimmed = brandWebsite.trim();
+    if (!trimmed) {
+      setError("Enter a website or Instagram URL first before training AI.");
+      return;
+    }
+    setTrainingWebsite(true);
+    setNotice(null);
+    setError(null);
+    try {
+      const res = await fetch(`/api/brands/${brand.slug}/train-website`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          websiteUrl: trimmed,
+          overwriteLogo: !brandLogoUrl,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        error?: string;
+        result?: {
+          logoUrl?: string | null;
+          logoUpdated?: boolean;
+          message?: string;
+        };
+      } | null;
+
+      if (!res.ok) {
+        setError(
+          data?.error ??
+            "Could not train from that URL right now. You can add Brand Docs manually.",
+        );
+        return;
+      }
+
+      if (data?.result?.logoUpdated && data.result.logoUrl) {
+        setBrandLogoUrl(data.result.logoUrl);
+      }
+      setNotice(
+        data?.result?.message ??
+          "Website intelligence, pillars, and compliance rules updated.",
+      );
+      router.refresh();
+    } finally {
+      setTrainingWebsite(false);
+    }
+  }
+
   async function savePlatformDefaults() {
     setSaving(true);
     setNotice(null);
@@ -392,12 +446,17 @@ export function SettingsHub({
               Back to All Brands Home
             </Link>
           )}
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            {brand ? `${brand.name} — Settings` : "TAThouse Platform Settings"}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Configure personal appearance, brand AI cadence, Workspace integrations, and security access.
-          </p>
+          <div className="flex items-center gap-3">
+            {!brand && <TAThouseLogo variant="adaptive" size="md" />}
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                {brand ? `${brand.name} — Settings` : "TAThouse Platform Settings"}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                Configure personal appearance, brand AI cadence, Workspace integrations, and security access.
+              </p>
+            </div>
+          </div>
         </div>
 
         <span className="rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -579,14 +638,28 @@ export function SettingsHub({
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Website URL
+              Website or Instagram URL
             </label>
             <input
-              type="url"
+              type="text"
+              inputMode="url"
               value={brandWebsite}
               onChange={(e) => setBrandWebsite(e.target.value)}
+              placeholder="https://brand.com or https://instagram.com/handle"
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
             />
+            {typeof (brand.settings as Record<string, unknown>)?.ai_training ===
+              "object" &&
+              (brand.settings as Record<string, unknown>).ai_training !== null && (
+                <p className="mt-1.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+                  {String(
+                    (
+                      (brand.settings as Record<string, unknown>)
+                        .ai_training as Record<string, unknown>
+                    ).note ?? "",
+                  )}
+                </p>
+              )}
           </div>
 
           <ImageDropzone
@@ -598,7 +671,23 @@ export function SettingsHub({
             helperText="Optional. Drag and drop on desktop or tap to select on mobile."
           />
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+            <button
+              type="button"
+              disabled={trainingWebsite || !brandWebsite.trim()}
+              onClick={() => void handleTrainFromWebsite()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/50 px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-50 transition"
+            >
+              {trainingWebsite ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              {trainingWebsite
+                ? "Scraping & Training AI..."
+                : "Train AI, Logo & Compliance from URL"}
+            </button>
+
             <button
               type="button"
               disabled={saving}
