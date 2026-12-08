@@ -40,9 +40,10 @@ import { DatePickerPopover } from "@/components/date-picker-popover";
 import { ImageDropzone } from "@/components/image-dropzone";
 import { StatusBadge } from "@/components/status-badge";
 import {
-  CONTENT_PILLAR_OPTIONS,
+  parseBrandComplianceProfile,
   runBrandComplianceCheck,
   type ComplianceCheckResult,
+  type ComplianceRule,
 } from "@/lib/compliance";
 import {
   CONTENT_TYPE_OPTIONS,
@@ -63,6 +64,7 @@ interface InternalTrackerBoardProps {
   brandId?: string;
   brandSlug: string;
   brandName: string;
+  brandSettings?: Record<string, unknown> | null;
   aiEnabled?: boolean;
   items: ContentItem[];
 }
@@ -87,9 +89,12 @@ export function InternalTrackerBoard({
   brandId,
   brandSlug,
   brandName,
+  brandSettings,
   aiEnabled = true,
   items,
 }: InternalTrackerBoardProps) {
+  const { pillars: brandPillars, rules: brandComplianceRules } =
+    parseBrandComplianceProfile(brandSettings, brandSlug);
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<ContentStatus | "all">(
     "all",
@@ -656,6 +661,8 @@ export function InternalTrackerBoard({
           title="New Content Item"
           brandSlug={brandSlug}
           aiEnabled={aiEnabled}
+          brandPillars={brandPillars}
+          customRules={brandComplianceRules}
           isPending={isPending}
           onClose={() => setShowCreateModal(false)}
           onSubmit={handleCreateSubmit}
@@ -669,6 +676,8 @@ export function InternalTrackerBoard({
           title="Edit Content Item"
           brandSlug={brandSlug}
           aiEnabled={aiEnabled}
+          brandPillars={brandPillars}
+          customRules={brandComplianceRules}
           initialItem={editingItem}
           isPending={isPending}
           conflictServerItem={conflictServerItem}
@@ -705,6 +714,8 @@ interface ContentFormModalProps {
   title: string;
   brandSlug: string;
   aiEnabled: boolean;
+  brandPillars: string[];
+  customRules: ComplianceRule[];
   initialItem?: ContentItem;
   isPending: boolean;
   conflictServerItem?: ContentItem | null;
@@ -718,6 +729,8 @@ function ContentFormModal({
   title,
   brandSlug,
   aiEnabled,
+  brandPillars,
+  customRules,
   initialItem,
   isPending,
   conflictServerItem,
@@ -968,12 +981,16 @@ function ContentFormModal({
   );
 
   function handleRunCompliance() {
-    const result = runBrandComplianceCheck(brandSlug, {
-      title: itemTitle,
-      hook,
-      script_body: scriptBody,
-      caption,
-    });
+    const result = runBrandComplianceCheck(
+      brandSlug,
+      {
+        title: itemTitle,
+        hook,
+        script_body: scriptBody,
+        caption,
+      },
+      customRules,
+    );
     setComplianceResult(result);
   }
 
@@ -1351,7 +1368,7 @@ function ContentFormModal({
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
               >
                 <option value="">Select pillar...</option>
-                {CONTENT_PILLAR_OPTIONS.map((p) => (
+                {brandPillars.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
@@ -1769,7 +1786,7 @@ function ContentFormModal({
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                Editing &amp; Delivery Links (Google Drive)
+                Editing & Delivery Links (Google Drive)
               </h3>
               {status === "editing" && (
                 <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
