@@ -1,8 +1,49 @@
+import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAllBrandsCached, parseUserPreferences } from "@/lib/settings";
 import { getDefaultBrandSlug, getSupabaseEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import type { UserPreferences } from "@/types/database";
+
+const RATE_WINDOW_MS = 5 * 60 * 1000;
+const MAX_FAILED_ATTEMPTS = 10;
+const failedLoginAttempts = new Map<string, number[]>();
+
+function getClientIp(request: NextRequest): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0]?.trim() || "unknown";
+  }
+  return "unknown";
+}
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const recent = (failedLoginAttempts.get(ip) ?? []).filter(
+    (t) => now - t < RATE_WINDOW_MS,
+  );
+  failedLoginAttempts.set(ip, recent);
+  return recent.length >= MAX_FAILED_ATTEMPTS;
+}
+
+function recordFailedAttempt(ip: string) {
+  const now = Date.now();
+  const recent = (failedLoginAttempts.get(ip) ?? []).filter(
+    (t) => now - t < RATE_WINDOW_MS,
+  );
+  recent.push(now);
+  failedLoginAttempts.set(ip, recent);
+}
+
+function safeEqualString(a: string, b: string): boolean {
+  const hashA = crypto.createHash("sha256").update(a).digest();
+  const hashB = crypto.createHash("sha256").update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
 
 export async function POST(request: NextRequest) {
   const { isConfigured } = getSupabaseEnv();
@@ -10,6 +51,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: "Supabase environment variables are not configured." },
       { status: 503 },
+    );
+  }
+
+  const clientIp = getClientIp(request);
+  if (isRateLimited(clientIp)) {
+    return NextResponse.json(
+      { error: "Too many failed sign-in attempts. Please wait 5 minutes." },
+      { status: 429 },
     );
   }
 
@@ -33,11 +82,13 @@ export async function POST(request: NextRequest) {
   const betaPass = process.env.BETA_INTERNAL_PASS?.trim() || "1234";
   const betaInternalEmail = process.env.BETA_INTERNAL_EMAIL?.trim();
   const betaInternalPassword = process.env.BETA_INTERNAL_PASSWORD?.trim();
+  const betaEnabled = process.env.BETA_INTERNAL_DISABLED !== "true";
 
   const isBetaShortcut =
+    betaEnabled &&
     Boolean(betaInternalEmail && betaInternalPassword) &&
-    identifier === betaUser &&
-    password === betaPass;
+    safeEqualString(identifier, betaUser) &&
+    safeEqualString(password, betaPass);
 
   const authEmail = isBetaShortcut ? betaInternalEmail! : identifier;
   const authPassword = isBetaShortcut ? betaInternalPassword! : password;
@@ -49,6 +100,7 @@ export async function POST(request: NextRequest) {
   });
 
   if (signInError || !data.user) {
+    recordFailedAttempt(clientIp);
     return NextResponse.json(
       { error: signInError?.message ?? "Invalid credentials." },
       { status: 401 },
