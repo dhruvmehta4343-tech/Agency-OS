@@ -2,9 +2,10 @@ import dns from "node:dns/promises";
 import net from "node:net";
 import { revalidateTag } from "next/cache";
 import {
-  CONTENT_PILLAR_OPTIONS,
-  type ComplianceRule,
-} from "@/lib/compliance";
+  GENERIC_COMPLIANCE_RULES,
+  GENERIC_CONTENT_PILLARS,
+} from "@/lib/brand-defaults";
+import type { ComplianceRule } from "@/lib/compliance";
 import { createGeminiInteractionWithFallback } from "@/lib/gemini";
 import { detectVerifiedImageFormat } from "@/lib/image-validation";
 import { recordActivityNotification } from "@/lib/notifications";
@@ -397,7 +398,7 @@ function extractHtmlSignals(html: string, baseUrl: string): {
   };
 }
 
-function parseInstagramHandle(rawUrl: string): string | null {
+export function parseInstagramHandle(rawUrl: string): string | null {
   try {
     const normalized = rawUrl.trim().match(/^https?:\/\//i)
       ? rawUrl.trim()
@@ -826,12 +827,15 @@ export async function trainBrandFromWebsite({
         `  "pillars": ["4 to 7 short content pillar names (2-4 words each)"],`,
         `  "compliance_rules": [`,
         `    {`,
-        `      "phrase": "exact risky or off-brand phrase to flag (2-5 words)",`,
+        `      "phrase": "short label for the risky or off-brand claim to flag (2-5 words)",`,
+        `      "matchMode": "phrase" or "regex",`,
+        `      "pattern": "ONLY when matchMode is regex: one case-insensitive regex covering every phrasing of this claim, e.g. cures\\\\s+diabetes|reverses\\\\s+diabetes",`,
         `      "reason": "why this violates brand or regulatory/factual accuracy",`,
         `      "suggestion": "approved alternative phrasing grounded in brand facts",`,
-        `      "severity": "error"`,
+        `      "severity": "error" or "warning"`,
         `    }`,
         `  ]`,
+        `Prefer one regex rule over several near-duplicate phrase rules. Only include rules this brand's own site or claims actually make necessary.`,
         `}`,
       ].join("\n");
 
@@ -848,21 +852,23 @@ export async function trainBrandFromWebsite({
     }
   }
 
-  // Merge existing pillars & compliance rules carefully (especially preserving Better Nutrition's curated rules)
+  // Merge into this brand's own settings only. A brand with nothing scraped
+  // yet keeps the generic defaults — never another brand's pillars or rules.
   const currentSettings = (brand.settings ?? {}) as Record<string, unknown>;
   const existingPillars = Array.isArray(currentSettings.pillars)
     ? currentSettings.pillars.filter((p): p is string => typeof p === "string")
-    : brand.slug === "better-nutrition"
-      ? CONTENT_PILLAR_OPTIONS
-      : [];
+    : GENERIC_CONTENT_PILLARS;
 
   const mergedPillars = Array.from(
-    new Set([...(existingPillars ?? []), ...(synthesized?.pillars ?? [])]),
-  ).slice(0, 12);
+    new Set([...existingPillars, ...(synthesized?.pillars ?? [])]),
+  )
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .slice(0, 12);
 
   const existingRules = Array.isArray(currentSettings.compliance_rules)
     ? (currentSettings.compliance_rules as ComplianceRule[])
-    : [];
+    : GENERIC_COMPLIANCE_RULES;
   const mergedRulesMap = new Map<string, ComplianceRule>();
   for (const r of [...existingRules, ...(synthesized?.compliance_rules ?? [])]) {
     if (!r?.phrase) continue;

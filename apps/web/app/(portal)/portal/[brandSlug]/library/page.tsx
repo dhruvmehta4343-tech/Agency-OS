@@ -32,6 +32,7 @@ export default async function ClientLibraryPage({
       brandName={brand.name}
       items={items ?? []}
       isInternal={false}
+      brandSettings={brand.settings}
     />
   );
 }

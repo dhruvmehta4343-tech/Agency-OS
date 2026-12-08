@@ -31,9 +31,16 @@ export async function POST(request: NextRequest) {
       customPrompt?: string;
     } | null;
 
-    const brandSlug = body?.brandSlug?.trim() || "better-nutrition";
+    const brandSlug = body?.brandSlug?.trim() || "";
     const title = body?.title?.trim() || "";
     const customPrompt = body?.customPrompt?.trim() || "";
+
+    if (!brandSlug) {
+      return NextResponse.json(
+        { error: "Specify which brand this reference image is for." },
+        { status: 400 },
+      );
+    }
 
     if (!title && !customPrompt) {
       return NextResponse.json(

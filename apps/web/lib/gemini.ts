@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { parseBrandComplianceProfile } from "@/lib/compliance";
 import { parseBrandAISettings } from "@/lib/settings";
 import type { Brand, BrandDoc, ChatPortal, ChatRole } from "@/types/database";
 
@@ -211,7 +212,8 @@ export function buildBrandSystemPrompt({
   brandDocs: Pick<BrandDoc, "title" | "doc_type" | "content">[];
 }): string {
   const todayIso = new Date().toISOString().slice(0, 10);
-  const isBetterNutrition = brand.slug === "better-nutrition";
+  const { pillars: brandPillars, rules: brandRules } =
+    parseBrandComplianceProfile(brand.settings);
   const aiSettings = parseBrandAISettings(brand.settings);
 
   const docsSummary =
@@ -225,12 +227,21 @@ export function buildBrandSystemPrompt({
           .join("\n")
       : "No brand docs cached yet; rely on search_brand_docs tool if available.";
 
-  const betterNutritionGuardrails = isBetterNutrition
-    ? `
-BRAND GUARDRAILS FOR BETTER NUTRITION (STRICT):
-1. Always describe Better Nutrition products as naturally biofortified at the seed/soil level and XRF lab-verified.
-2. NEVER claim or imply products are "artificially fortified", "chemically enriched", or "sprayed with nutrients".`
-    : "";
+  // Guardrails come from this brand's own pillars and compliance rules.
+  const brandGuardrails = `
+BRAND GUARDRAILS FOR ${brand.name.toUpperCase()} (STRICT):
+- Content pillars: ${brandPillars.join(", ")}.
+${
+  brandRules.length > 0
+    ? brandRules
+        .map(
+          (r) =>
+            `- NEVER use "${r.phrase}" — ${r.reason} Use instead: ${r.suggestion}`,
+        )
+        .join("\n")
+    : `- No compliance rules recorded yet for this brand. Avoid unverifiable superlatives, guarantees, and medical claims.`
+}
+- Only state facts found in the brand context snapshot or returned by a tool.`;
 
   const portalRoleSection =
     portal === "internal"
@@ -260,7 +271,7 @@ Website: ${brand.website_url ?? "N/A"}
 
 ${portalRoleSection}
 ${aiPreferencesNote}
-${betterNutritionGuardrails}
+${brandGuardrails}
 
 BRAND CONTEXT SNAPSHOT:
 ${docsSummary}`;

@@ -94,7 +94,7 @@ export function InternalTrackerBoard({
   items,
 }: InternalTrackerBoardProps) {
   const { pillars: brandPillars, rules: brandComplianceRules } =
-    parseBrandComplianceProfile(brandSettings, brandSlug);
+    parseBrandComplianceProfile(brandSettings);
   const router = useRouter();
   const [statusFilter, setStatusFilter] = useState<ContentStatus | "all">(
     "all",
@@ -982,7 +982,6 @@ function ContentFormModal({
 
   function handleRunCompliance() {
     const result = runBrandComplianceCheck(
-      brandSlug,
       {
         title: itemTitle,
         hook,

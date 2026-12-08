@@ -3,6 +3,12 @@ export interface ComplianceRule {
   reason: string;
   suggestion: string;
   severity?: "error" | "warning";
+  /**
+   * "phrase" (default) matches the rule text as whole words.
+   * "regex" matches `pattern` instead, so one rule can cover several phrasings.
+   */
+  matchMode?: "phrase" | "regex";
+  pattern?: string;
 }
 
 export interface ComplianceFlag {
@@ -12,14 +18,23 @@ export interface ComplianceFlag {
   suggestion: string;
 }
 
+import {
+  GENERIC_COMPLIANCE_RULES,
+  GENERIC_CONTENT_PILLARS,
+} from "@/lib/brand-defaults";
+
 export interface ComplianceCheckResult {
   status: "PASS" | "NEEDS_REVISION";
   flags: ComplianceFlag[];
 }
 
+/**
+ * Reads a brand's OWN pillars and compliance rules from brands.settings.
+ * There is no per-slug branching here: a brand that has no pillars yet falls
+ * back to the generic defaults, never to another brand's pillars.
+ */
 export function parseBrandComplianceProfile(
   brandSettings?: Record<string, unknown> | null,
-  brandSlug?: string,
 ): { pillars: string[]; rules: ComplianceRule[] } {
   const src = (brandSettings ?? {}) as Record<string, unknown>;
 
@@ -30,18 +45,7 @@ export function parseBrandComplianceProfile(
     : [];
 
   const uniquePillars = Array.from(new Set(rawPillars)).slice(0, 15);
-  const pillars =
-    uniquePillars.length > 0
-      ? uniquePillars
-      : brandSlug === "better-nutrition"
-        ? CONTENT_PILLAR_OPTIONS
-        : [
-            "Product Education",
-            "Brand Story",
-            "Social Proof",
-            "Behind the Scenes",
-            "Festival / Seasonal",
-          ];
+  const pillars = uniquePillars.length > 0 ? uniquePillars : GENERIC_CONTENT_PILLARS;
 
   const rawRules = Array.isArray(src.compliance_rules)
     ? src.compliance_rules
@@ -61,6 +65,12 @@ export function parseBrandComplianceProfile(
       typeof obj.suggestion === "string"
         ? obj.suggestion.trim().slice(0, 240)
         : "";
+    const matchMode = obj.matchMode === "regex" ? "regex" : "phrase";
+    const pattern =
+      matchMode === "regex" && typeof obj.pattern === "string"
+        ? obj.pattern.trim()
+        : "";
+    if (matchMode === "regex" && !pattern) continue;
     if (!phrase || !reason) continue;
     const key = phrase.toLowerCase();
     if (seen.has(key)) continue;
@@ -71,69 +81,42 @@ export function parseBrandComplianceProfile(
       suggestion:
         suggestion || "Rephrase to align with verified brand guidelines.",
       severity: obj.severity === "warning" ? "warning" : "error",
+      ...(matchMode === "regex" ? { matchMode, pattern } : {}),
     });
   }
 
   return { pillars, rules };
 }
 
-export const CONTENT_PILLAR_OPTIONS = [
-  "Biofortified Atta",
-  "Low GI Rice",
-  "Unpolished Dals",
-  "Millets & Grains",
-  "XRF Lab Proof",
-  "Founder & Farmers",
-  "Festival / Seasonal",
-];
-
-const BANNED_RULES: Array<{
-  pattern: RegExp;
-  reason: string;
-  suggestion: string;
-}> = [
-  {
-    pattern:
-      /\b(artificially\s+fortified|chemically\s+enriched|nutrients\s+added\s+in\s+factory|sprayed\s+with\s+vitamins)\b/gi,
-    reason: "Fortification confusion — contradicts natural biofortification.",
-    suggestion:
-      'Use "naturally biofortified at the seed and soil level" and "XRF lab-verified".',
-  },
-  {
-    pattern:
-      /\b(cures\s+diabetes|reverses\s+diabetes|treats\s+anemia|prevents\s+disease|guaranteed\s+weight\s+loss|medicine\s+in\s+your\s+roti)\b/gi,
-    reason: "Prohibited medical/disease cure claim.",
-    suggestion:
-      'Frame around "supports daily energy", "steady energy release", or "bridges everyday micronutrient gaps".',
-  },
-  {
-    pattern:
-      /\b(100%\s+disease-free|best\s+in\s+the\s+world|eliminates\s+all\s+deficiencies)\b/gi,
-    reason: "Unverified absolute superlative.",
-    suggestion:
-      'Use verifiable facts: "up to 2X Zinc & Iron", "XRF lab-verified", "24,000+ trained farmers".',
-  },
-];
-
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function rulePattern(rule: ComplianceRule): RegExp | null {
+  try {
+    if (rule.matchMode === "regex" && rule.pattern) {
+      return new RegExp(rule.pattern, "gi");
+    }
+    return new RegExp(`\\b${escapeRegex(rule.phrase)}\\b`, "gi");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Brand-agnostic check. Every brand is checked against its own rules plus the
+ * generic floor — a brand with no scraped rules is no longer an automatic PASS.
+ */
 export function runBrandComplianceCheck(
-  brandSlug: string,
   fields: {
     title?: string | null;
     hook?: string | null;
     script_body?: string | null;
     caption?: string | null;
   },
-  customRules: ComplianceRule[] = [],
+  brandRules: ComplianceRule[] = [],
 ): ComplianceCheckResult {
   const flags: ComplianceFlag[] = [];
-
-  if (brandSlug !== "better-nutrition" && customRules.length === 0) {
-    return { status: "PASS", flags: [] };
-  }
 
   const combined = [
     fields.title ?? "",
@@ -145,45 +128,28 @@ export function runBrandComplianceCheck(
     .trim();
 
   if (combined) {
-    if (brandSlug === "better-nutrition") {
-      for (const rule of BANNED_RULES) {
-        const matches = combined.match(rule.pattern);
-        if (matches) {
-          for (const phrase of matches) {
-            flags.push({
-              severity: "error",
-              phrase,
-              reason: rule.reason,
-              suggestion: rule.suggestion,
-            });
-          }
-        }
-      }
-    }
-
-    const seenFlags = new Set(flags.map((f) => f.phrase.toLowerCase()));
-    for (const rule of customRules) {
-      if (!rule.phrase) continue;
-      const pattern = new RegExp(`\\b${escapeRegex(rule.phrase)}\\b`, "gi");
+    const seenFlags = new Set<string>();
+    for (const rule of [...GENERIC_COMPLIANCE_RULES, ...brandRules]) {
+      const pattern = rulePattern(rule);
+      if (!pattern) continue;
       const matches = combined.match(pattern);
-      if (matches) {
-        for (const matched of matches) {
-          if (seenFlags.has(matched.toLowerCase())) continue;
-          seenFlags.add(matched.toLowerCase());
-          flags.push({
-            severity: rule.severity ?? "error",
-            phrase: matched,
-            reason: rule.reason,
-            suggestion: rule.suggestion,
-          });
-        }
+      if (!matches) continue;
+      for (const matched of matches) {
+        const key = matched.toLowerCase();
+        if (seenFlags.has(key)) continue;
+        seenFlags.add(key);
+        flags.push({
+          severity: rule.severity ?? "error",
+          phrase: matched,
+          reason: rule.reason,
+          suggestion: rule.suggestion,
+        });
       }
     }
   }
 
-  const hasErrors = flags.some((f) => f.severity === "error");
   return {
-    status: hasErrors || flags.length > 0 ? "NEEDS_REVISION" : "PASS",
+    status: flags.length > 0 ? "NEEDS_REVISION" : "PASS",
     flags,
   };
 }

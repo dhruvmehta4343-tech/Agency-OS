@@ -39,6 +39,7 @@ export default async function InternalLibraryPage({
       items={items ?? []}
       isInternal
       googleConnected={googleIntegration?.status === "connected"}
+      brandSettings={brand.settings}
     />
   );
 }

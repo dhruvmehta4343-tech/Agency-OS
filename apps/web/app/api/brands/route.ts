@@ -1,7 +1,12 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getSessionContext, isAgencyRole } from "@/lib/auth";
-import { trainBrandFromWebsite } from "@/lib/brand-scraper";
+import {
+  GENERIC_COMPLIANCE_RULES,
+  GENERIC_CONTENT_PILLARS,
+  brandProfileForSlug,
+} from "@/lib/brand-defaults";
+import { parseInstagramHandle, trainBrandFromWebsite } from "@/lib/brand-scraper";
 import { recordActivityNotification } from "@/lib/notifications";
 import {
   DEFAULT_BRAND_AI_SETTINGS,
@@ -12,6 +17,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Brand, ContentItem } from "@/types/database";
 
+// Background AI training for a new brand runs after the response is sent, but
+// still inside this route's window (see app/guides/background-jobs.md).
+export const maxDuration = 60;
+
 function slugifyBrandName(name: string): string {
   return name
     .toLowerCase()
@@ -19,6 +28,12 @@ function slugifyBrandName(name: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
+}
+
+function normalizeSourceUrl(raw: string | undefined | null): string | null {
+  const value = (raw ?? "").trim();
+  if (!value) return null;
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
 export async function GET() {
@@ -126,6 +141,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const sourceUrl = normalizeSourceUrl(body?.website_url);
+  const sourceIsInstagram = parseInstagramHandle(sourceUrl ?? "") !== null;
+  const knownProfile = brandProfileForSlug(slug);
+
   const supabase = await createClient();
   const { data: brand, error } = await supabase
     .from("brands")
@@ -133,12 +152,26 @@ export async function POST(request: NextRequest) {
       slug,
       name,
       industry: body?.industry?.trim() || null,
-      website_url: body?.website_url?.trim() || null,
+      website_url: sourceUrl,
       logo_url: body?.logo_url?.trim() || null,
       link_access_mode: "restricted",
       settings: {
         brand_accent: "#059669",
         default_platform: "instagram_reel",
+        pillars: knownProfile
+          ? [...knownProfile.pillars]
+          : [...GENERIC_CONTENT_PILLARS],
+        compliance_rules: knownProfile
+          ? knownProfile.rules.map((rule) => ({ ...rule }))
+          : GENERIC_COMPLIANCE_RULES.map((rule) => ({ ...rule })),
+        ai_training: {
+          status: sourceUrl ? "pending" : "unconfigured",
+          mode: sourceIsInstagram ? "instagram" : "website",
+          source_url: sourceUrl,
+          note: sourceUrl
+            ? "AI extraction queued in the background after brand creation."
+            : "No website or Instagram URL provided. Using generic pillars and compliance rules.",
+        },
         ai: {
           ...DEFAULT_BRAND_AI_SETTINGS,
           research_cadence: platformSettings.default_ai_cadence,
@@ -170,8 +203,9 @@ export async function POST(request: NextRequest) {
         brand.website_url ? `Website: ${brand.website_url}` : "",
         "",
         "## Brand Voice & Messaging Principles",
-        "- Clear, verifiable product claims only — no exaggerated medical or unverified superlatives.",
+        "- Clear, verifiable claims only — no guarantees, medical claims, or unverified superlatives.",
         "- Hook viewers in the first 2 seconds with a concrete customer problem or insight.",
+        "- These are starter principles. AI training from the brand's website or Instagram profile replaces them with brand-specific facts.",
       ]
         .filter(Boolean)
         .join("\n"),

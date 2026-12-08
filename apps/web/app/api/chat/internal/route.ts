@@ -19,6 +19,10 @@ import {
   type GeminiFunctionTool,
   type ToolExecutionOutcome,
 } from "@/lib/gemini";
+import {
+  parseBrandComplianceProfile,
+  runBrandComplianceCheck,
+} from "@/lib/compliance";
 import { recordActivityNotification } from "@/lib/notifications";
 import { getBrandDocsCached, parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
@@ -26,8 +30,6 @@ import type { Brand, ContentStatus, ReportType } from "@/types/database";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const FORBIDDEN_BN_TERMS = /\b(artificially\s+fortified|chemically\s+enriched)\b/i;
 
 const INTERNAL_TOOLS: GeminiFunctionTool[] = [
   {
@@ -277,20 +279,22 @@ async function executeInternalTool(
       const visualNotes = normalizeOptionalString(args.visual_notes);
       const scheduledDate = normalizeOptionalString(args.scheduled_date);
 
-      if (brand.slug === "better-nutrition") {
-        const combined = [title, hook, scriptBody, caption]
-          .filter(Boolean)
-          .join(" ");
-        if (FORBIDDEN_BN_TERMS.test(combined)) {
-          return {
-            ok: false,
-            result: {
-              error:
-                "Better Nutrition compliance violation: remove banned phrases ('artificially fortified' or 'chemically enriched'). Describe products as naturally biofortified at the seed/soil level and XRF lab-verified, then retry add_content_item.",
-            },
-            summary: "Blocked non-compliant Better Nutrition copy",
-          };
-        }
+      const { rules: brandRules } = parseBrandComplianceProfile(
+        brand.settings,
+      );
+      const violation = runBrandComplianceCheck(
+        { title, hook, script_body: scriptBody, caption },
+        brandRules,
+      );
+      if (violation.status === "NEEDS_REVISION") {
+        const first = violation.flags[0];
+        return {
+          ok: false,
+          result: {
+            error: `${brand.name} compliance violation: remove "${first.phrase}" (${first.reason}). Use "${first.suggestion}" instead, then retry add_content_item.`,
+          },
+          summary: `Blocked non-compliant ${brand.name} copy`,
+        };
       }
 
       const { data, error } = await supabase

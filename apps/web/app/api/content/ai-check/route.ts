@@ -61,10 +61,7 @@ export async function POST(request: NextRequest) {
     .map((d) => `### ${d.title}\n${d.content.slice(0, 1400)}`)
     .join("\n\n");
 
-  const { pillars, rules } = parseBrandComplianceProfile(
-    brand.settings,
-    brand.slug,
-  );
+  const { pillars, rules } = parseBrandComplianceProfile(brand.settings);
   const rulesContext =
     rules.length > 0
       ? rules

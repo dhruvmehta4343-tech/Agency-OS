@@ -17,7 +17,7 @@ import {
 import { updateContentItemAction } from "@/app/(internal)/[brandSlug]/actions";
 import { ContentAssetsDisplay } from "@/components/content-assets-display";
 import { StatusBadge } from "@/components/status-badge";
-import { CONTENT_PILLAR_OPTIONS } from "@/lib/compliance";
+import { parseBrandComplianceProfile } from "@/lib/compliance";
 import { PLATFORM_OPTIONS, getPlatformLabel } from "@/lib/constants";
 import { getContentMetadata, type ContentItem } from "@/types/database";
 
@@ -27,6 +27,7 @@ interface ContentLibraryViewProps {
   items: ContentItem[];
   isInternal: boolean;
   googleConnected?: boolean;
+  brandSettings?: Record<string, unknown> | null;
 }
 
 export function ContentLibraryView({
@@ -35,7 +36,17 @@ export function ContentLibraryView({
   items,
   isInternal,
   googleConnected = false,
+  brandSettings,
 }: ContentLibraryViewProps) {
+  // This brand's own pillars, plus any pillar already tagged on its items.
+  const { pillars: brandPillars } = useMemo(() => {
+    const { pillars } = parseBrandComplianceProfile(brandSettings);
+    const tagged = items
+      .map((item) => getContentMetadata(item.metadata).pillar)
+      .filter((p): p is string => typeof p === "string" && p.length > 0);
+    return { pillars: Array.from(new Set([...pillars, ...tagged])) };
+  }, [brandSettings, items]);
+
   const [query, setQuery] = useState("");
   const [pillarFilter, setPillarFilter] = useState<string>("all");
   const [platformFilter, setPlatformFilter] = useState<string>("all");
@@ -190,7 +201,7 @@ export function ContentLibraryView({
             className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700"
           >
             <option value="all">All Pillars</option>
-            {CONTENT_PILLAR_OPTIONS.map((p) => (
+            {brandPillars.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>
@@ -375,7 +386,7 @@ export function ContentLibraryView({
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
                       >
                         <option value="">Set Pillar...</option>
-                        {CONTENT_PILLAR_OPTIONS.map((p) => (
+                        {brandPillars.map((p) => (
                           <option key={p} value={p}>
                             {p}
                           </option>
