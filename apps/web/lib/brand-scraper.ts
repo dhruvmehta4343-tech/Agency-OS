@@ -541,6 +541,107 @@ function parseJsonResponseSafely(rawText: string): SynthesizedBrandIntelligence 
   }
 }
 
+/**
+ * Pillar names come from Gemini, so the same angle arrives under different
+ * spellings ("XRF Lab Proof" / "XRF Lab-Verified Proof", "Low GI Rice" /
+ * "Low-GI Rice") or as a phrase that is only the brand's own name
+ * ("Biofortified Nutrition"). Exact-string dedupe lets all of those through.
+ * Collapse them here, at the write boundary, so a retrain cannot re-inflate the
+ * list: exact-after-normalisation, token overlap, and brand-name restatements.
+ */
+function pillarKey(pillar: string): string {
+  return pillar
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function distinctTokens(text: string): Set<string> {
+  const stop = new Set(["and", "the", "a", "of", "for", "with", "in"]);
+  return new Set(
+    pillarKey(text)
+      .split(" ")
+      .filter((t) => t.length > 2 && !stop.has(t)),
+  );
+}
+
+function dedupePillars(brandName: string, pillars: string[]): string[] {
+  const kept: string[] = [];
+  const keptKeys = new Set<string>();
+  const brandKey = pillarKey(brandName);
+  const brandTokens = distinctTokens(brandName);
+  const usedTokens = new Set<string>();
+
+  for (const raw of pillars) {
+    const pillar = raw.trim().slice(0, 48);
+    const key = pillarKey(pillar);
+    if (!key || keptKeys.has(key)) continue;
+
+    // A pillar spelled out as the brand's own name describes no angle you could
+    // post about separately.
+    if (key === brandKey) continue;
+
+    const tokens = distinctTokens(pillar);
+    if (tokens.size === 0) continue;
+
+    // Relabelled angles collapse: same distinctive words, different order or
+    // punctuation ("Low GI Rice" / "Low-GI Rice", "XRF Lab Proof" / "XRF
+    // Lab-Verified Proof"). Half the combined vocabulary shared is the cut-off —
+    // lower than that and the two pillars are genuinely different angles, and
+    // merging distinct product angles is worse than tolerating a near-duplicate.
+    let relabel = false;
+    for (const other0 of kept) {
+      const other = distinctTokens(other0);
+      let shared = 0;
+      for (const t of tokens) if (other.has(t)) shared++;
+      const union = new Set([...tokens, ...other]).size;
+      if (union > 0 && shared / union >= 0.5) {
+        relabel = true;
+        break;
+      }
+    }
+    if (relabel) continue;
+
+    // An umbrella term: every word is either already used by another pillar or
+    // part of the brand's own name ("Biofortified Nutrition" beside
+    // "Biofortified Atta"). It adds no angle the list does not already cover.
+    const umbrella = Array.from(tokens).every(
+      (t) => usedTokens.has(t) || brandTokens.has(t),
+    );
+    if (umbrella) continue;
+
+    kept.push(pillar);
+    keptKeys.add(key);
+    for (const t of tokens) usedTokens.add(t);
+  }
+
+  return kept;
+}
+
+/**
+ * A phrase rule is noise when another rule's regex already walks the same
+ * ground — "artificial fortification" alongside the "artificially fortified"
+ * regex flags the same mistake twice. Regex rules win.
+ *
+ * Only the rule's label is probed, never its own pattern source: probing the
+ * pattern text makes every regex rule match itself.
+ */
+function ruleSubsumed(rule: ComplianceRule, existing: ComplianceRule[]): boolean {
+  // Regex rules are never dropped: two regexes overlapping is a pattern-editing
+  // problem, not a duplicate rule, and dropping both would delete coverage.
+  if (rule.matchMode === "regex") return false;
+  for (const other of existing) {
+    if (other === rule) continue;
+    if (other.matchMode !== "regex" || !other.pattern) continue;
+    try {
+      if (new RegExp(other.pattern, "i").test(rule.phrase)) return true;
+    } catch {
+      // Unusable stored pattern: ignore it as a deduper.
+    }
+  }
+  return false;
+}
+
 async function upsertBrandTrainingDoc({
   brandId,
   docSlug,
@@ -803,6 +904,16 @@ export async function trainBrandFromWebsite({
   let synthesized: SynthesizedBrandIntelligence | null = null;
   let usedModel: string | null = null;
 
+  // Merge into this brand's own settings only. A brand with nothing scraped
+  // yet keeps the generic defaults — never another brand's pillars or rules.
+  const currentSettings = (brand.settings ?? {}) as Record<string, unknown>;
+  const existingPillars = Array.isArray(currentSettings.pillars)
+    ? currentSettings.pillars.filter((p): p is string => typeof p === "string")
+    : GENERIC_CONTENT_PILLARS;
+  const existingRules = Array.isArray(currentSettings.compliance_rules)
+    ? (currentSettings.compliance_rules as ComplianceRule[])
+    : GENERIC_COMPLIANCE_RULES;
+
   const combinedText = collectedSnippets.join("\n\n---\n\n").slice(0, 22000);
   if (combinedText.trim().length >= 40 && process.env.GEMINI_API_KEY?.trim()) {
     try {
@@ -825,6 +936,9 @@ export async function trainBrandFromWebsite({
         `  "products": "Markdown breakdown of products/SKUs, ingredients/specs, lab proofs/certifications, and offer positioning.",`,
         `  "guideline": "Markdown social content & copywriting guidelines: Do Say, Never Say / Compliance Boundaries, Proof Points to highlight.",`,
         `  "pillars": ["4 to 7 short content pillar names (2-4 words each)"],`,
+        existingPillars.length > 0
+          ? `Existing pillars for this brand: ${existingPillars.join(", ")}. Return only NEW angles. Never restate one of these in other words, and never use the brand's own name or a catch-all of it as a pillar.`
+          : `Each pillar is one distinct content angle. Never make a pillar the brand's own name or a catch-all of it.`,
         `  "compliance_rules": [`,
         `    {`,
         `      "phrase": "short label for the risky or off-brand claim to flag (2-5 words)",`,
@@ -852,32 +966,24 @@ export async function trainBrandFromWebsite({
     }
   }
 
-  // Merge into this brand's own settings only. A brand with nothing scraped
-  // yet keeps the generic defaults — never another brand's pillars or rules.
-  const currentSettings = (brand.settings ?? {}) as Record<string, unknown>;
-  const existingPillars = Array.isArray(currentSettings.pillars)
-    ? currentSettings.pillars.filter((p): p is string => typeof p === "string")
-    : GENERIC_CONTENT_PILLARS;
+  const mergedPillars = dedupePillars(
+    brand.name,
+    [...existingPillars, ...(synthesized?.pillars ?? [])],
+  ).slice(0, 12);
 
-  const mergedPillars = Array.from(
-    new Set([...existingPillars, ...(synthesized?.pillars ?? [])]),
-  )
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .slice(0, 12);
-
-  const existingRules = Array.isArray(currentSettings.compliance_rules)
-    ? (currentSettings.compliance_rules as ComplianceRule[])
-    : GENERIC_COMPLIANCE_RULES;
-  const mergedRulesMap = new Map<string, ComplianceRule>();
+  const candidateRules: ComplianceRule[] = [];
+  const seenPhrases = new Set<string>();
   for (const r of [...existingRules, ...(synthesized?.compliance_rules ?? [])]) {
     if (!r?.phrase) continue;
     const key = r.phrase.toLowerCase();
-    if (!mergedRulesMap.has(key)) {
-      mergedRulesMap.set(key, r);
-    }
+    if (seenPhrases.has(key)) continue;
+    seenPhrases.add(key);
+    candidateRules.push(r);
   }
-  const mergedRules = Array.from(mergedRulesMap.values()).slice(0, 16);
+  // Regex rules win, whichever order they arrived in.
+  const mergedRules = candidateRules
+    .filter((r) => !ruleSubsumed(r, candidateRules))
+    .slice(0, 16);
 
   let docsUpserted = 0;
   if (synthesized) {

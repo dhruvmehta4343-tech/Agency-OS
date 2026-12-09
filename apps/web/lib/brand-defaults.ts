@@ -52,13 +52,21 @@ export const GENERIC_COMPLIANCE_RULES: ComplianceRule[] = [
  * fortified", "sprayed with vitamins") with a single approved rewrite.
  */
 export const BETTER_NUTRITION_PROFILE = {
+  // Kept in step with brands.settings.pillars for better-nutrition (deduped
+  // 2026-12-09): one pillar per angle. "XRF Lab Proof" (nutrient content) and
+  // "Farm Gate Testing" (pesticide/heavy-metal safety) prove different claims,
+  // so they stay separate. Umbrella terms that restate the brand rather than an
+  // angle — "Biofortified Nutrition", "Natural Whole Grains", "Clean &
+  // Chemical-Free" — are not pillars.
   pillars: [
     "Biofortified Atta",
     "Low GI Rice",
     "Unpolished Dals",
     "Millets & Grains",
     "XRF Lab Proof",
+    "Farm Gate Testing",
     "Founder & Farmers",
+    "Healthy Family Meals",
     "Festival / Seasonal",
   ],
   rules: [
@@ -66,7 +74,7 @@ export const BETTER_NUTRITION_PROFILE = {
       phrase: "artificially fortified",
       matchMode: "regex",
       pattern:
-        "artificially\\s+fortified|chemically\\s+enriched|nutrients\\s+added\\s+in\\s+factory|sprayed\\s+with\\s+vitamins",
+        "artificial(ly)?[\\s-]*fortif\\w*|fortified\\s+artificially|artificial\\s+fortification|chemical(ly)?[\\s-]*enrich\\w*|nutrients?\\s+added\\s+in\\s+(a\\s+)?factory|sprayed\\s+with\\s+vitamins|synthetic(ally)?[\\s-]*fortif\\w*",
       reason: "Fortification confusion — contradicts natural biofortification.",
       suggestion:
         'Use "naturally biofortified at the seed and soil level" and "XRF lab-verified".',
@@ -76,7 +84,7 @@ export const BETTER_NUTRITION_PROFILE = {
       phrase: "cures diabetes",
       matchMode: "regex",
       pattern:
-        "cures\\s+diabetes|reverses\\s+diabetes|treats\\s+anemia|prevents\\s+disease|guaranteed\\s+weight\\s+loss|medicine\\s+in\\s+your\\s+roti",
+        "(cures?|cured|treats|prevents?|revers(e|es|ing))\\s+(or\\s+prevents?\\s+)?(a\\s+|the\\s+|this\\s+)?(disease|diseases|anemia|diabetes)|(treats|prevents)\\s+(disease|anemia|diabetes)|guaranteed\\s+weight\\s+loss|medicine\\s+in\\s+your\\s+roti",
       reason: "Prohibited medical / disease cure claim.",
       suggestion:
         'Frame around "supports daily energy", "steady energy release", or "bridges everyday micronutrient gaps".',
@@ -86,7 +94,7 @@ export const BETTER_NUTRITION_PROFILE = {
       phrase: "best in the world",
       matchMode: "regex",
       pattern:
-        "100%\\s+disease-free|best\\s+in\\s+the\\s+world|eliminates\\s+all\\s+deficiencies",
+        "100%\\s+disease-free|best\\s+in\\s+the\\s+(world|market)|eliminates\\s+all\\s+deficiencies",
       reason: "Unverified absolute superlative.",
       suggestion:
         'Use verifiable facts: "up to 2X Zinc & Iron", "XRF lab-verified", "24,000+ trained farmers".',
