@@ -13,12 +13,16 @@ import {
   Award,
   Calendar,
   CheckCircle2,
+  ChevronRight,
   Cloud,
   CloudOff,
   ExternalLink,
+  FileDown,
   Film,
   FolderOpen,
+  Layers,
   Link2,
+  ListChecks,
   Loader2,
   MessageSquareWarning,
   Pencil,
@@ -27,18 +31,25 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Undo2,
   Wand2,
   X,
 } from "lucide-react";
 import {
+  bulkDeleteContentItemsAction,
+  bulkUpdateContentStatusAction,
   createContentItemAction,
-  deleteContentItemAction,
   updateContentItemAction,
 } from "@/app/(internal)/[brandSlug]/actions";
 import { ContentAssetsDisplay } from "@/components/content-assets-display";
 import { DatePickerPopover } from "@/components/date-picker-popover";
 import { ImageDropzone } from "@/components/image-dropzone";
 import { StatusBadge } from "@/components/status-badge";
+import {
+  AutoResizeTextarea,
+  SlideOverDrawer,
+} from "@/components/ui";
+import { exportScriptsToPDF } from "@/lib/pdf-export";
 import {
   parseBrandComplianceProfile,
   runBrandComplianceCheck,
@@ -85,6 +96,22 @@ function makeRefId(): string {
   return `ref-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function stageLabelOf(status: ContentStatus): string {
+  return (
+    PIPELINE_STAGES.find((stage) => stage.value === status)?.label ?? status
+  );
+}
+
+/**
+ * Stages worth a one-tap shortcut from any card: the three handoffs people
+ * actually move scripts through by hand, in pipeline order.
+ */
+const QUICK_MOVE_STAGES: ContentStatus[] = [
+  "approved",
+  "shooting",
+  "editing",
+];
+
 export function InternalTrackerBoard({
   brandId,
   brandSlug,
@@ -112,7 +139,39 @@ export function InternalTrackerBoard({
   const [conflictServerItem, setConflictServerItem] =
     useState<ContentItem | null>(null);
   const [pendingFormData, setPendingFormData] = useState<FormData | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[] | null>(
+    null,
+  );
+  const [notice, setNotice] = useState<{
+    text: string;
+    actionLabel?: string;
+    action?: () => void;
+  } | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  function showNotice(
+    text: string,
+    action?: { label: string; run: () => void },
+  ) {
+    if (noticeTimerRef.current) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setNotice({
+      text,
+      actionLabel: action?.label,
+      action: action?.run,
+    });
+    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 6000);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) window.clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
 
   // Lightweight Supabase Realtime sync for multi-user collaboration
   useEffect(() => {
@@ -165,14 +224,157 @@ export function InternalTrackerBoard({
     });
   }, [items, platformFilter, query, statusFilter]);
 
+  // Selection is always scoped to what is actually on screen, so "Select all"
+  // and bulk actions can never touch items hidden by a filter.
+  const selectableIds = useMemo(
+    () => filteredItems.map((item) => item.id),
+    [filteredItems],
+  );
+  const selectedInView = useMemo(
+    () => selectableIds.filter((id) => selectedIds.has(id)),
+    [selectableIds, selectedIds],
+  );
+  const selectedItems = useMemo(
+    () => items.filter((item) => selectedIds.has(item.id)),
+    [items, selectedIds],
+  );
+  const allInViewSelected =
+    selectableIds.length > 0 && selectedInView.length === selectableIds.length;
+
+  // Nothing prunes stale ids on purpose: every consumer above filters the
+  // selection through live items, so an id deleted elsewhere is already out
+  // of "Select all", the counter and every bulk action.
+
+  function toggleSelected(itemId: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  }
+
+  function toggleSelectAllInView() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allInViewSelected) {
+        for (const id of selectableIds) next.delete(id);
+      } else {
+        for (const id of selectableIds) next.add(id);
+      }
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+  }
+
   function handleStatusChange(itemId: string, nextStatus: ContentStatus) {
     setErrorBanner(null);
+    const stageLabel = stageLabelOf(nextStatus);
     startTransition(async () => {
       const result = await updateContentItemAction(brandSlug, itemId, {
         status: nextStatus,
       });
       if (!result.ok) {
         setErrorBanner(result.error ?? "Failed to update status.");
+        return;
+      }
+      showNotice(`Moved to ${stageLabel}.`);
+    });
+  }
+
+  function handleBulkStatusChange(nextStatus: ContentStatus) {
+    const ids = selectedInView;
+    if (ids.length === 0) return;
+    setErrorBanner(null);
+    const stageLabel = stageLabelOf(nextStatus);
+    clearSelection();
+    startTransition(async () => {
+      const result = await bulkUpdateContentStatusAction(brandSlug, ids, nextStatus);
+      if (!result.ok) {
+        setErrorBanner(result.error ?? "Failed to move the selected items.");
+        return;
+      }
+      showNotice(`${result.count ?? ids.length} items moved to ${stageLabel}.`);
+    });
+  }
+
+  function handleBulkExportPDF() {
+    const targets = selectedItems.length > 0 ? selectedItems : filteredItems;
+    if (targets.length === 0) return;
+    exportScriptsToPDF(targets, brandName);
+    showNotice(
+      selectedItems.length > 0
+        ? `Opened a print-ready PDF of ${targets.length} selected scripts.`
+        : `Opened a print-ready PDF of all ${targets.length} filtered scripts.`,
+    );
+  }
+
+  function handleBulkDeleteRequest() {
+    const ids = selectedInView;
+    if (ids.length === 0) return;
+    setErrorBanner(null);
+    setConfirmDeleteIds(ids);
+  }
+
+  function handleConfirmBulkDelete() {
+    const ids = confirmDeleteIds;
+    if (!ids || ids.length === 0) return;
+    const idSet = new Set(ids);
+    const snapshot = items.filter((item) => idSet.has(item.id));
+    setErrorBanner(null);
+    setConfirmDeleteIds(null);
+    clearSelection();
+    startTransition(async () => {
+      const result = await bulkDeleteContentItemsAction(brandSlug, ids);
+      if (!result.ok) {
+        setErrorBanner(result.error ?? "Failed to delete the selected items.");
+        return;
+      }
+      const count = result.count ?? ids.length;
+      showNotice(`Deleted ${count} item${count === 1 ? "" : "s"}.`, {
+        label: "Undo",
+        run: () => restoreDeletedItems(snapshot),
+      });
+    });
+  }
+
+  // Undo path: recreate the deleted rows from the snapshot taken before the
+  // delete ran. Pipeline fields are restored; the rows get fresh ids, which is
+  // the honest trade-off of an undo without a trash column.
+  function restoreDeletedItems(snapshot: ContentItem[]) {
+    if (snapshot.length === 0) return;
+    setErrorBanner(null);
+    startTransition(async () => {
+      let restored = 0;
+      let lastError: string | null = null;
+      for (const item of snapshot) {
+        const form = new FormData();
+        form.set("title", item.title);
+        form.set("platform", item.platform);
+        form.set("content_type", item.content_type);
+        form.set("status", item.status);
+        form.set("hook", item.hook ?? "");
+        form.set("script_body", item.script_body ?? "");
+        form.set("caption", item.caption ?? "");
+        form.set("visual_notes", item.visual_notes ?? "");
+        form.set("scheduled_date", item.scheduled_date ?? "");
+        form.set("published_url", item.published_url ?? "");
+        form.set("metadata_json", JSON.stringify(item.metadata ?? {}));
+        const outcome = await createContentItemAction(brandSlug, form);
+        if (outcome.ok) restored += 1;
+        else lastError = outcome.error ?? "Restore failed.";
+      }
+      if (restored > 0) {
+        showNotice(
+          `Restored ${restored} item${restored === 1 ? "" : "s"}${
+            lastError ? " (some could not be restored)" : ""
+          }.`,
+        );
+      } else {
+        setErrorBanner(lastError ?? "Could not restore the deleted items.");
       }
     });
   }
@@ -277,20 +479,41 @@ export function InternalTrackerBoard({
     submitEditWithConflictCheck(formData, false);
   }
 
-  function handleDelete(item: ContentItem) {
-    setErrorBanner(null);
-    startTransition(async () => {
-      const result = await deleteContentItemAction(brandSlug, item.id);
-      if (!result.ok) {
-        setErrorBanner(result.error ?? "Failed to delete item.");
-        return;
-      }
-      setEditingItem(null);
-    });
-  }
-
   return (
     <div className="space-y-6">
+      {notice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 left-1/2 z-40 flex w-[calc(100%-2rem)] max-w-md -translate-x-1/2 items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white shadow-2xl"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="min-w-0 flex-1">{notice.text}</span>
+          {notice.actionLabel && notice.action && (
+            <button
+              type="button"
+              onClick={() => {
+                notice.action?.();
+                setNotice(null);
+              }}
+              disabled={isPending}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-slate-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              {notice.actionLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss message"
+            className="shrink-0 rounded-md p-1 text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
@@ -400,6 +623,86 @@ export function InternalTrackerBoard({
         </div>
       </div>
 
+      {/* Selection + bulk action bar */}
+      {filteredItems.length > 0 && (
+        <div className="static lg:sticky lg:top-16 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur">
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700">
+            <input
+              type="checkbox"
+              aria-label="Select all items in view"
+              checked={allInViewSelected}
+              ref={(el) => {
+                if (el)
+                  el.indeterminate =
+                    selectedInView.length > 0 && !allInViewSelected;
+              }}
+              onChange={toggleSelectAllInView}
+              className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <ListChecks className="h-3.5 w-3.5 text-slate-400" />
+            {allInViewSelected ? "Deselect all" : "Select all"} in view
+          </label>
+
+          <span className="text-xs text-slate-500">
+            {selectedInView.length > 0
+              ? `${selectedInView.length} of ${filteredItems.length} selected`
+              : `${filteredItems.length} shown`}
+          </span>
+
+          {selectedInView.length > 0 && (
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              Clear
+            </button>
+          )}
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleBulkExportPDF}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <FileDown className="h-3.5 w-3.5 text-emerald-600" />
+              {selectedInView.length > 0
+                ? "Export selected PDF"
+                : "Export all in view (PDF)"}
+            </button>
+
+            {selectedInView.length > 0 && (
+              <>
+                <span className="hidden items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-slate-400 sm:inline-flex">
+                  <Layers className="h-3.5 w-3.5" />
+                  Move
+                </span>
+                {QUICK_MOVE_STAGES.map((stage) => (
+                  <button
+                    key={stage}
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => handleBulkStatusChange(stage)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    {stageLabelOf(stage)}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleBulkDeleteRequest}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Items list */}
       {filteredItems.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
@@ -425,10 +728,22 @@ export function InternalTrackerBoard({
             return (
               <div
                 key={item.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:border-slate-300 transition space-y-3"
+                className={`rounded-xl border bg-white p-4 shadow-sm transition space-y-3 ${
+                  selectedIds.has(item.id)
+                    ? "border-emerald-400 ring-1 ring-emerald-400"
+                    : "border-slate-200 hover:border-slate-300"
+                }`}
               >
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                  <div className="space-y-1.5 flex-1 min-w-0">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${item.title}`}
+                      checked={selectedIds.has(item.id)}
+                      onChange={() => toggleSelected(item.id)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <div className="space-y-1.5 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={item.status} />
                       <span className="text-xs font-medium text-slate-600 bg-slate-100 rounded-md px-2 py-0.5">
@@ -468,9 +783,28 @@ export function InternalTrackerBoard({
                         </span>
                       </div>
                     )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
+                    {QUICK_MOVE_STAGES.filter((stage) => stage !== item.status).map(
+                      (stage, index) => (
+                        <button
+                          key={stage}
+                          type="button"
+                          disabled={isPending}
+                          title={`Move "${item.title}" to ${stageLabelOf(stage)}`}
+                          onClick={() => handleStatusChange(item.id, stage)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        >
+                          {index === 0 && (
+                            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                          {stageLabelOf(stage)}
+                        </button>
+                      ),
+                    )}
+
                     <select
                       aria-label={`Change stage for ${item.title}`}
                       disabled={isPending}
@@ -497,6 +831,20 @@ export function InternalTrackerBoard({
                     >
                       <Pencil className="h-3.5 w-3.5" />
                       Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      aria-label={`Delete ${item.title}`}
+                      title="Delete item"
+                      onClick={() => {
+                        setErrorBanner(null);
+                        setConfirmDeleteIds([item.id]);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -703,10 +1051,107 @@ export function InternalTrackerBoard({
             setEditingItem(null);
           }}
           onSubmit={handleEditSubmit}
-          onDelete={() => handleDelete(editingItem)}
+          onDelete={() => {
+            setErrorBanner(null);
+            setConfirmDeleteIds([editingItem.id]);
+          }}
         />
       )}
+
+      <DeleteConfirmationPanel
+        items={items}
+        deleteIds={confirmDeleteIds}
+        isPending={isPending}
+        onCancel={() => setConfirmDeleteIds(null)}
+        onConfirm={handleConfirmBulkDelete}
+      />
     </div>
+  );
+}
+
+/**
+ * Delete confirmation as a right slide-over: names every item about to be
+ * removed so a bulk action can never be confirmed blind. Escape and the
+ * backdrop both cancel it.
+ */
+function DeleteConfirmationPanel({
+  items,
+  deleteIds,
+  isPending,
+  onCancel,
+  onConfirm,
+}: {
+  items: ContentItem[];
+  deleteIds: string[] | null;
+  isPending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const targets = deleteIds
+    ? items.filter((item) => deleteIds.includes(item.id))
+    : [];
+
+  return (
+    <SlideOverDrawer
+      open={deleteIds !== null}
+      onClose={onCancel}
+      side="right"
+      size="sm"
+      title={deleteIds?.length === 1 ? "Delete this script?" : "Delete these scripts?"}
+      description="This removes the scripts and their Drive links from the pipeline."
+    >
+      <div className="flex h-full flex-col">
+        <div className="flex-1 space-y-4 px-5 py-4">
+          <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-900">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+            <span>
+              {targets.length === 1
+                ? "1 item will be deleted. You get 6 seconds to Undo."
+                : `${targets.length} items will be deleted. You get 6 seconds to Undo.`}
+            </span>
+          </div>
+
+          <ul className="max-h-[50vh] space-y-2 overflow-y-auto">
+            {targets.map((item) => (
+              <li
+                key={item.id}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+              >
+                <p className="text-sm font-medium text-slate-900 break-words">
+                  {item.title}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {stageLabelOf(item.status)} · {getPlatformLabel(item.platform)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="flex items-center gap-2 border-t border-slate-200 px-5 py-4 shrink-0">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isPending || targets.length === 0}
+            onClick={onConfirm}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-rose-500"
+          >
+            {isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+            Delete {targets.length > 1 ? `${targets.length} items` : "item"}
+          </button>
+        </div>
+      </div>
+    </SlideOverDrawer>
   );
 }
 
@@ -1393,13 +1838,14 @@ function ContentFormModal({
             <label className="block text-xs font-medium text-slate-700 mb-1">
               Hook (First 3 Seconds)
             </label>
-            <textarea
+            <AutoResizeTextarea
               name="hook"
-              rows={2}
+              minRows={2}
+              maxRows={6}
               value={hook}
               onChange={(e) => setHook(e.target.value)}
               placeholder="Opening hook to stop the scroll..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
 
@@ -1407,13 +1853,14 @@ function ContentFormModal({
             <label className="block text-xs font-medium text-slate-700 mb-1">
               Script Body
             </label>
-            <textarea
+            <AutoResizeTextarea
               name="script_body"
-              rows={4}
+              minRows={4}
+              maxRows={16}
               value={scriptBody}
               onChange={(e) => setScriptBody(e.target.value)}
               placeholder="Scene-by-scene spoken script (seed/soil level biofortified, XRF lab-verified)..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
 
@@ -1421,13 +1868,14 @@ function ContentFormModal({
             <label className="block text-xs font-medium text-slate-700 mb-1">
               Post Caption
             </label>
-            <textarea
+            <AutoResizeTextarea
               name="caption"
-              rows={3}
+              minRows={3}
+              maxRows={10}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder="Write engaging post caption & CTA..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
 
@@ -1637,13 +2085,14 @@ function ContentFormModal({
             <label className="block text-xs font-medium text-slate-700 mb-1">
               Visual / Shoot Notes
             </label>
-            <textarea
+            <AutoResizeTextarea
               name="visual_notes"
-              rows={2}
+              minRows={2}
+              maxRows={8}
               value={visualNotes}
               onChange={(e) => setVisualNotes(e.target.value)}
               placeholder="Kitchen lighting, XRF lab close-up, warm earth tones..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
 

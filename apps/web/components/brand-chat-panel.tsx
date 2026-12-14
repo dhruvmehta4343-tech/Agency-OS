@@ -16,6 +16,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { ChatMessage, ChatPortal } from "@/types/database";
+import { AutoResizeTextarea } from "@/components/ui/auto-resize-textarea";
 
 interface ToolCallBadge {
   name?: string;
@@ -448,15 +449,13 @@ export function BrandChatPanel({
         className="border-t border-slate-200 bg-white p-3"
       >
         <div className="flex items-end gap-2">
-          <textarea
-            rows={1}
+          <AutoResizeTextarea
+            minRows={1}
+            maxRows={6}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                void sendMessage();
-              }
+            onEnterSubmit={() => {
+              void sendMessage();
             }}
             placeholder={
               mode === "internal"
@@ -464,7 +463,7 @@ export function BrandChatPanel({
                 : `Ask about ${brand.name} scripts, status, or reports...`
             }
             disabled={isSending}
-            className="flex-1 resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none disabled:bg-slate-50"
+            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 focus:outline-none disabled:bg-slate-50"
           />
           <button
             type="submit"

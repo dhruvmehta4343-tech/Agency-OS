@@ -8,6 +8,7 @@ import {
 } from "@/lib/integrations/google-workspace";
 import { recordActivityNotification } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
+import { PIPELINE_STAGES } from "@/lib/constants";
 import type {
   ContentItem,
   ContentMetadata,
@@ -442,4 +443,89 @@ export async function saveIntegrationConfigAction(
 
   revalidateBrandRoutes(brandSlug);
   return { ok: true };
+}
+
+export interface BulkActionResult {
+  ok: boolean;
+  count?: number;
+  error?: string;
+}
+
+export async function bulkUpdateContentStatusAction(
+  brandSlug: string,
+  itemIds: string[],
+  nextStatus: ContentStatus,
+): Promise<BulkActionResult> {
+  if (!itemIds || itemIds.length === 0) {
+    return { ok: true, count: 0 };
+  }
+  const { brand, context } = await requireAgencyAccess(brandSlug);
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("content_items")
+    .update({
+      status: nextStatus,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("brand_id", brand.id)
+    .in("id", itemIds);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const stageMeta = PIPELINE_STAGES.find((s) => s.value === nextStatus);
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "content_updated",
+    title: `Bulk updated ${itemIds.length} scripts`,
+    description: `${brand.name} moved ${itemIds.length} items to ${stageMeta?.label ?? nextStatus}.`,
+    metadata: { itemIds, brandSlug, nextStatus },
+  });
+
+  revalidateBrandRoutes(brandSlug);
+  return { ok: true, count: itemIds.length };
+}
+
+export async function bulkDeleteContentItemsAction(
+  brandSlug: string,
+  itemIds: string[],
+): Promise<BulkActionResult> {
+  if (!itemIds || itemIds.length === 0) {
+    return { ok: true, count: 0 };
+  }
+  const { brand, context } = await requireAgencyAccess(brandSlug);
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("content_items")
+    .delete()
+    .eq("brand_id", brand.id)
+    .in("id", itemIds);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  await recordActivityNotification({
+    brandId: brand.id,
+    actorId: context.userId,
+    actorEmail: context.email,
+    eventType: "content_deleted",
+    title:
+      itemIds.length === 1
+        ? "Deleted 1 script"
+        : `Bulk deleted ${itemIds.length} scripts`,
+    description:
+      itemIds.length === 1
+        ? `${brand.name} deleted 1 content item.`
+        : `${brand.name} deleted ${itemIds.length} content items.`,
+    metadata: { itemIds, brandSlug },
+  });
+
+  revalidateBrandRoutes(brandSlug);
+  return { ok: true, count: itemIds.length };
 }

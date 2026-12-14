@@ -15,11 +15,14 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  MoreHorizontal,
   Settings,
   ShieldCheck,
+  UserRound,
 } from "lucide-react";
 import { parseBrandAISettings } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/client";
+import { SlideOverDrawer } from "@/components/ui";
 import type { Brand } from "@/types/database";
 
 interface PortalNavProps {
@@ -38,6 +41,7 @@ export function PortalNav({
   const pathname = usePathname();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const isDefaultBetaClient = userEmail === "founder@betternutrition.in";
   const aiEnabled = parseBrandAISettings(brand.settings).ai_enabled;
@@ -131,10 +135,15 @@ export function PortalNav({
       )}
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-3">
+        {/*
+          Same one-line contract as the internal header: the brand block gives
+          width first, the nav compacts at lg and only relaxes at xl, and the
+          account/sign-in actions sit behind "More" below xl.
+        */}
+        <div className="flex h-16 min-w-0 items-center justify-between gap-2 lg:gap-3 xl:gap-4">
           <Link
             href={`/portal/${brand.slug}/scripts`}
-            className="flex items-center gap-2.5 shrink-0"
+            className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             {brand.logo_url ? (
               /* eslint-disable-next-line @next/next/no-img-element */
@@ -148,18 +157,23 @@ export function PortalNav({
                 {brand.name.slice(0, 2).toUpperCase()}
               </div>
             )}
-            <div>
+            <div className="min-w-0">
               <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 block leading-none whitespace-nowrap">
                 {brand.name}
               </span>
               <span className="text-[11px] text-emerald-700 font-medium inline-flex items-center gap-1 mt-0.5 whitespace-nowrap">
                 <ShieldCheck className="h-3 w-3 shrink-0" />
-                TAThouse Portal
+                <span className="hidden sm:inline">TAThouse Portal</span>
               </span>
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-1 min-w-0">
+          {/*
+            Desktop nav row: children are shrink-0 / nowrap, so when the header
+            gets tight (lg–xl) the box can be allocated less space and the row
+            scrolls internally instead of clipping over the account cluster.
+          */}
+          <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0 overflow-x-auto no-scrollbar">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = pathname.startsWith(item.href);
@@ -167,13 +181,13 @@ export function PortalNav({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs xl:text-sm font-medium whitespace-nowrap shrink-0 transition ${
+                  className={`inline-flex items-center gap-1.5 xl:gap-2 rounded-lg px-2 xl:px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                     isActive
                       ? "bg-emerald-50 text-emerald-800"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
                     <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
@@ -185,49 +199,65 @@ export function PortalNav({
             })}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {!isDefaultBetaClient && (
-              <span className="hidden xl:inline text-xs text-slate-500 max-w-[150px] truncate">
-                {userEmail}
-              </span>
-            )}
-
+          {/*
+            max-w-7xl caps this row at 1216px for every viewport from 1280 up, so
+            a 1280px MacBook Air and a 27" display get the SAME budget. The row
+            therefore carries one fixed set of controls: the 7-link nav needs
+            636px, so the cluster stays compact and the verbose forms (email,
+            "Sign in with Google", "Login as Internal User") live in the Account
+            drawer instead of competing for header width and clipping the nav.
+            Google + internal login shed out below xl, where the nav needs the
+            room; "More" is always the way back to them.
+          */}
+          <div className="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 shrink-0">
             {!isAgencyPreview && isDefaultBetaClient && (
               <button
                 type="button"
                 disabled={isGoogleLoading}
                 onClick={handleCornerGoogleSignIn}
                 title="Optional: Sign in with your Google account"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition whitespace-nowrap"
+                aria-label="Sign in with Google"
+                className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 {isGoogleLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Globe className="h-3.5 w-3.5 text-emerald-700" />
                 )}
-                <span className="hidden sm:inline">Sign in with Google</span>
-                <span className="sm:hidden">Google</span>
+                {/* Icon-only in the header: this row has one fixed budget at every
+                    width >= 1280, and the drawer carries the labelled version. */}
               </button>
             )}
 
             {!isAgencyPreview && (
               <Link
                 href={`/login?mode=internal&next=${encodeURIComponent(`/${brand.slug}/tracker`)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 shadow-xs transition whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 shadow-xs transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Login as Internal User</span>
-                <span className="sm:hidden">Internal</span>
+                <LogIn className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden 2xl:inline">Login as Internal User</span>
+                <span className="2xl:hidden">Internal</span>
               </Link>
             )}
 
-            <form action="/auth/signout" method="post">
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              aria-label="Account and sign-in options"
+              title="Account and sign-in options"
+              className="inline-flex items-center rounded-lg border border-slate-200 px-2 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+
+            <form action="/auth/signout" method="post" className="shrink-0">
               <button
                 type="submit"
                 title="Sign out"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
+                aria-label="Sign out"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden xl:inline">Sign out</span>
               </button>
             </form>
@@ -260,6 +290,79 @@ export function PortalNav({
           })}
         </nav>
       </div>
+
+      <SlideOverDrawer
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        side="right"
+        size="sm"
+        title="Account"
+        description="Sign-in options and shortcuts hidden from the header at this width."
+      >
+        <div className="space-y-5 p-4">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex items-center gap-2">
+              <UserRound className="h-4 w-4 shrink-0 text-slate-400" />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">
+                {userEmail}
+              </span>
+            </div>
+            <span className="mt-1 inline-block text-[11px] uppercase tracking-wider font-semibold text-emerald-700">
+              Client · {brand.name}
+            </span>
+          </div>
+
+          {!isAgencyPreview && isDefaultBetaClient && (
+            <div>
+              <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 mb-2">
+                Google
+              </p>
+              <button
+                type="button"
+                disabled={isGoogleLoading}
+                onClick={() => {
+                  setMoreOpen(false);
+                  void handleCornerGoogleSignIn();
+                }}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                {isGoogleLoading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Globe className="h-3.5 w-3.5 text-emerald-700" />
+                )}
+                Sign in with Google
+              </button>
+            </div>
+          )}
+
+          {!isAgencyPreview && (
+            <div>
+              <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 mb-2">
+                TAThouse team
+              </p>
+              <Link
+                href={`/login?mode=internal&next=${encodeURIComponent(`/${brand.slug}/tracker`)}`}
+                onClick={() => setMoreOpen(false)}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+              >
+                <LogIn className="h-4 w-4 shrink-0" />
+                Login as Internal User
+              </Link>
+            </div>
+          )}
+
+          <form action="/auth/signout" method="post">
+            <button
+              type="submit"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            >
+              <LogOut className="h-4 w-4 shrink-0" />
+              Sign out
+            </button>
+          </form>
+        </div>
+      </SlideOverDrawer>
     </header>
   );
 }

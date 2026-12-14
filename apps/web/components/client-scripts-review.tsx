@@ -16,6 +16,7 @@ import { ContentAssetsDisplay } from "@/components/content-assets-display";
 import { StatusBadge } from "@/components/status-badge";
 import { getPlatformLabel } from "@/lib/constants";
 import { getContentMetadata, type ContentItem } from "@/types/database";
+import { AutoResizeTextarea } from "@/components/ui/auto-resize-textarea";
 
 interface ClientScriptsReviewProps {
   brandSlug: string;
@@ -276,8 +277,9 @@ export function ClientScriptsReview({
                     <label className="block text-xs font-semibold text-amber-950">
                       What would you like adjusted in this script or caption?
                     </label>
-                    <textarea
-                      rows={3}
+                    <AutoResizeTextarea
+                      minRows={2}
+                      maxRows={10}
                       value={feedbackDraft[item.id] ?? ""}
                       onChange={(e) =>
                         setFeedbackDraft((prev) => ({
@@ -286,7 +288,7 @@ export function ClientScriptsReview({
                         }))
                       }
                       placeholder="e.g. Mention XRF lab-verified batch testing explicitly in frame 2..."
-                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-500"
                     />
                     <div className="flex justify-end gap-2">
                       <button
