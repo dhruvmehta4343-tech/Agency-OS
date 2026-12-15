@@ -8,6 +8,7 @@ export interface SlideOverDrawerProps {
   onClose: () => void;
   title?: ReactNode;
   description?: ReactNode;
+  titleAccessory?: ReactNode;
   side?: "right" | "left";
   size?: "sm" | "md" | "lg" | "xl" | "full";
   children: ReactNode;
@@ -16,24 +17,19 @@ export interface SlideOverDrawerProps {
 }
 
 const SIZE_CLASSES = {
-  sm: "max-w-sm",
-  md: "max-w-md",
-  lg: "max-w-lg",
-  xl: "max-w-2xl",
+  sm: "sm:max-w-sm",
+  md: "sm:max-w-md",
+  lg: "sm:max-w-lg",
+  xl: "sm:max-w-3xl",
   full: "max-w-full",
 };
-
-const DRAWER_KEYFRAMES = `
-@keyframes drawer-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes drawer-panel-in-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@keyframes drawer-panel-in-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-`;
 
 export function SlideOverDrawer({
   open,
   onClose,
   title,
   description,
+  titleAccessory,
   side = "right",
   size = "md",
   children,
@@ -42,7 +38,6 @@ export function SlideOverDrawer({
 }: SlideOverDrawerProps) {
   const drawerRef = useRef<HTMLDivElement | null>(null);
 
-  // Handle Escape key and body scroll lock
   useEffect(() => {
     if (!open) return;
 
@@ -56,7 +51,6 @@ export function SlideOverDrawer({
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
 
-    // Focus initial element inside drawer if present
     const timer = setTimeout(() => {
       drawerRef.current?.focus();
     }, 50);
@@ -70,11 +64,6 @@ export function SlideOverDrawer({
 
   if (!open) return null;
 
-  const panelAnimation =
-    side === "right"
-      ? "drawer-panel-in-right"
-      : "drawer-panel-in-left";
-
   return (
     <div
       tabIndex={-1}
@@ -82,42 +71,37 @@ export function SlideOverDrawer({
       aria-modal="true"
       role="dialog"
     >
-      <style>{DRAWER_KEYFRAMES}</style>
-
-      {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-        style={{ animation: "drawer-backdrop-in 200ms ease-out" }}
+        className="drawer-backdrop fixed inset-0 bg-slate-950/50"
         onClick={onClose}
         aria-hidden="true"
       />
 
       <div
-        className={`fixed inset-y-0 ${
-          side === "right" ? "right-0" : "left-0"
-        } flex max-w-full ${side === "right" ? "pl-10" : "pr-10"}`}
+        className={`fixed inset-y-0 flex max-w-full ${
+          side === "right"
+            ? "right-0 sm:pl-10"
+            : "left-0 sm:pr-10"
+        }`}
       >
         <div
           ref={drawerRef}
           tabIndex={-1}
-          className={`w-screen ${
+          className={`flex w-screen flex-col bg-card text-foreground shadow-xl focus:outline-none ${
             SIZE_CLASSES[size]
-          } flex flex-col bg-white dark:bg-slate-900 shadow-2xl border-l dark:border-slate-800 ${className}`}
-          style={{
-            animation: `${panelAnimation} 250ms cubic-bezier(0.16, 1, 0.3, 1)`,
-          }}
+          } ${side === "right" ? "drawer-panel-right" : "drawer-panel-left"} ${className}`}
         >
-          {/* Header */}
-          {(title || showCloseButton) && (
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 px-5 py-4 shrink-0">
-              <div>
+          {(title || titleAccessory || showCloseButton) && (
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-6">
+              <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 {title && (
-                  <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  <h2 className="text-base font-semibold text-foreground">
                     {title}
                   </h2>
                 )}
+                {titleAccessory}
                 {description && (
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="basis-full text-xs text-slate-500">
                     {description}
                   </p>
                 )}
@@ -127,7 +111,7 @@ export function SlideOverDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Close panel"
-                  className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                  className="shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-info"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -135,7 +119,6 @@ export function SlideOverDrawer({
             </div>
           )}
 
-          {/* Drawer Content */}
           <div className="flex-1 overflow-y-auto">{children}</div>
         </div>
       </div>

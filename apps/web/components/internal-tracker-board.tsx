@@ -1772,68 +1772,58 @@ function ContentFormModal({
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-2 sm:p-4">
-      <div className="w-full max-w-2xl max-h-[92vh] rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 sm:px-6 py-4 shrink-0 gap-3">
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <h2 className="text-base sm:text-lg font-semibold text-slate-900">
-              {title}
-            </h2>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                !isOnline
-                  ? "bg-amber-50 text-amber-800 border border-amber-200"
-                  : syncStatus === "conflict"
-                    ? "bg-rose-50 text-rose-800 border border-rose-200"
-                    : syncStatus === "syncing"
-                      ? "bg-sky-50 text-sky-700"
-                      : syncStatus === "saved_cloud"
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-600"
-              }`}
-            >
-              {!isOnline ? (
-                <>
-                  <CloudOff className="h-3 w-3" />
-                  Offline • Saved locally
-                </>
-              ) : syncStatus === "syncing" ? (
-                <>
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  Syncing...
-                </>
-              ) : syncStatus === "saved_cloud" ? (
-                <>
-                  <Cloud className="h-3 w-3" />
-                  Saved to cloud
-                </>
-              ) : syncStatus === "saved_local" ? (
-                <>
-                  <Cloud className="h-3 w-3" />
-                  Draft saved on device
-                </>
-              ) : (
-                <>
-                  <Cloud className="h-3 w-3" />
-                  Ready
-                </>
-              )}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 p-1"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+  const syncChip = (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+        !isOnline
+          ? "bg-amber-50 text-amber-800 border border-amber-200"
+          : syncStatus === "conflict"
+            ? "bg-rose-50 text-rose-800 border border-rose-200"
+            : syncStatus === "syncing"
+              ? "bg-sky-50 text-sky-700"
+              : syncStatus === "saved_cloud"
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-slate-100 text-slate-600"
+      }`}
+    >
+      {!isOnline ? (
+        <>
+          <CloudOff className="h-3 w-3" />
+          Offline • Saved locally
+        </>
+      ) : syncStatus === "syncing" ? (
+        <>
+          <Loader2 className="h-3 w-3 animate-spin" />
+          Syncing...
+        </>
+      ) : syncStatus === "saved_cloud" ? (
+        <>
+          <Cloud className="h-3 w-3" />
+          Saved to cloud
+        </>
+      ) : syncStatus === "saved_local" ? (
+        <>
+          <Cloud className="h-3 w-3" />
+          Draft saved on device
+        </>
+      ) : (
+        <>
+          <Cloud className="h-3 w-3" />
+          Ready
+        </>
+      )}
+    </span>
+  );
 
-        <form
-          action={onSubmit}
-          className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
-        >
+  return (
+    <SlideOverDrawer
+      open
+      onClose={onClose}
+      size="xl"
+      title={title}
+      titleAccessory={syncChip}
+    >
+      <form action={onSubmit} className="p-4 sm:p-6 space-y-4">
           <input type="hidden" name="metadata_json" value={metadataJson} />
           <input
             type="hidden"
@@ -2500,7 +2490,7 @@ function ContentFormModal({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 sticky bottom-0 bg-white pb-1">
+          <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-card px-4 py-3 sm:-mx-6 sm:px-6">
             <div>
               {onDelete && (
                 <button
@@ -2534,7 +2524,6 @@ function ContentFormModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </SlideOverDrawer>
   );
 }
