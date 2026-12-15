@@ -10,10 +10,10 @@ import {
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   Calendar,
   CheckCircle2,
-  ChevronRight,
   Cloud,
   CloudOff,
   ExternalLink,
@@ -47,6 +47,8 @@ import { ImageDropzone } from "@/components/image-dropzone";
 import { StatusBadge } from "@/components/status-badge";
 import {
   AutoResizeTextarea,
+  DataTable,
+  type DataTableColumn,
   SlideOverDrawer,
 } from "@/components/ui";
 import { exportScriptsToPDF } from "@/lib/pdf-export";
@@ -139,7 +141,23 @@ export function InternalTrackerBoard({
   const [conflictServerItem, setConflictServerItem] =
     useState<ContentItem | null>(null);
   const [pendingFormData, setPendingFormData] = useState<FormData | null>(null);
+  const [view, setView] = useState<"cards" | "list">("cards");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const saved = localStorage.getItem(`tathouse:tracker-view:${brandSlug}`);
+    if (saved === "cards" || saved === "list") {
+      setView(saved);
+    }
+  }, [brandSlug]);
+
+  const handleViewChange = (nextView: "cards" | "list") => {
+    setView(nextView);
+    try {
+      localStorage.setItem(`tathouse:tracker-view:${brandSlug}`, nextView);
+    } catch {}
+  };
   const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[] | null>(
     null,
   );
@@ -475,6 +493,118 @@ export function InternalTrackerBoard({
     });
   }
 
+  const listColumns: DataTableColumn<ContentItem>[] = useMemo(
+    () => [
+      {
+        key: "select",
+        header: <span className="sr-only">Select</span>,
+        cell: (item) => (
+          <input
+            type="checkbox"
+            aria-label={`Select ${item.title}`}
+            checked={selectedIds.has(item.id)}
+            onChange={() => toggleSelected(item.id)}
+            className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+          />
+        ),
+        className: "w-10",
+        headerClassName: "w-10",
+      },
+      {
+        key: "title",
+        header: "Title & Hook",
+        cell: (item) => {
+          const meta = getContentMetadata(item.metadata);
+          const refs = meta.references ?? [];
+          return (
+            <div className="space-y-1 py-0.5 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-semibold text-slate-900">
+                  {item.title}
+                </span>
+                <span className="text-[11px] font-medium text-slate-600 bg-slate-100 rounded px-1.5 py-0.5">
+                  {getPlatformLabel(item.platform)}
+                </span>
+                {refs.length > 0 && (
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                    <Sparkles className="h-3 w-3" />
+                    {refs.length} refs
+                  </span>
+                )}
+              </div>
+              {item.hook && (
+                <p className="text-xs text-slate-500 line-clamp-1">
+                  <span className="font-medium text-slate-700">Hook:</span>{" "}
+                  {item.hook}
+                </p>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        key: "status",
+        header: "Stage",
+        cell: (item) => <StatusBadge status={item.status} />,
+      },
+      {
+        key: "scheduled",
+        header: "Scheduled",
+        cell: (item) =>
+          item.scheduled_date ? (
+            <span className="inline-flex items-center gap-1 text-xs text-slate-600">
+              <Calendar className="h-3 w-3 text-slate-400" />
+              {item.scheduled_date}
+            </span>
+          ) : (
+            <span className="text-xs text-slate-400">Unscheduled</span>
+          ),
+      },
+      {
+        key: "actions",
+        header: "Actions",
+        cell: (item) => (
+          <div className="flex items-center justify-end gap-1.5">
+            <select
+              aria-label={`Change stage for ${item.title}`}
+              disabled={isPending}
+              value=""
+              onChange={(e) => {
+                if (e.target.value) {
+                  handleStatusChange(
+                    item.id,
+                    e.target.value as ContentStatus,
+                  );
+                }
+              }}
+              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:border-sky-300 hover:text-sky-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            >
+              <option value="">Move to…</option>
+              {PIPELINE_STAGES.filter(
+                (stage) => stage.value !== item.status,
+              ).map((stage) => (
+                <option key={stage.value} value={stage.value}>
+                  {stage.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setEditingItem(item)}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Pencil className="h-3 w-3" />
+              Edit
+            </button>
+          </div>
+        ),
+        className: "text-right",
+        headerClassName: "text-right",
+      },
+    ],
+    [selectedIds, isPending]
+  );
+
   function handleEditSubmit(formData: FormData) {
     submitEditWithConflictCheck(formData, false);
   }
@@ -620,6 +750,35 @@ export function InternalTrackerBoard({
               </option>
             ))}
           </select>
+
+          <div className="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
+            <button
+              type="button"
+              data-testid="tracker-view-cards"
+              aria-pressed={view === "cards"}
+              onClick={() => handleViewChange("cards")}
+              className={`rounded-md px-2.5 py-1 transition ${
+                view === "cards"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Cards
+            </button>
+            <button
+              type="button"
+              data-testid="tracker-view-list"
+              aria-pressed={view === "list"}
+              onClick={() => handleViewChange("list")}
+              className={`rounded-md px-2.5 py-1 transition ${
+                view === "list"
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              List
+            </button>
+          </div>
         </div>
       </div>
 
@@ -714,11 +873,35 @@ export function InternalTrackerBoard({
             pipeline.
           </p>
         </div>
+      ) : view === "list" ? (
+        <DataTable
+          columns={listColumns}
+          rows={filteredItems}
+          rowKey={(item) => item.id}
+          emptyState={
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center">
+              <p className="text-sm font-medium text-slate-800">
+                No content items match this filter.
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Create a new idea or script to start the {brandName} production
+                pipeline.
+              </p>
+            </div>
+          }
+        />
       ) : (
         <div className="space-y-3">
           {filteredItems.map((item) => {
             const meta = getContentMetadata(item.metadata);
             const refs = meta.references ?? [];
+            const stageIndex = PIPELINE_STAGES.findIndex(
+              (stage) => stage.value === item.status,
+            );
+            const nextStage =
+              stageIndex >= 0 && stageIndex < PIPELINE_STAGES.length - 1
+                ? PIPELINE_STAGES[stageIndex + 1]
+                : null;
             const showEditingButtons =
               item.status === "editing" ||
               Boolean(meta.raw_data_url) ||
@@ -786,66 +969,72 @@ export function InternalTrackerBoard({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
-                    {QUICK_MOVE_STAGES.filter((stage) => stage !== item.status).map(
-                      (stage, index) => (
+                  <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 md:w-auto">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {nextStage && (
                         <button
-                          key={stage}
+                          data-testid={`advance-${item.id}`}
                           type="button"
                           disabled={isPending}
-                          title={`Move "${item.title}" to ${stageLabelOf(stage)}`}
-                          onClick={() => handleStatusChange(item.id, stage)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          title={`Move "${item.title}" to ${stageLabelOf(nextStage.value)}`}
+                          onClick={() =>
+                            handleStatusChange(item.id, nextStage.value)
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:border-sky-300 hover:bg-sky-50 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-sky-500"
                         >
-                          {index === 0 && (
-                            <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                          )}
-                          {stageLabelOf(stage)}
+                          Advance to {nextStage.label}
+                          <ArrowRight className="h-3.5 w-3.5" />
                         </button>
-                      ),
-                    )}
+                      )}
+                      <select
+                        aria-label={`Change stage for ${item.title}`}
+                        disabled={isPending}
+                        value=""
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            handleStatusChange(
+                              item.id,
+                              e.target.value as ContentStatus,
+                            );
+                          }
+                        }}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                      >
+                        <option value="">Move to…</option>
+                        {PIPELINE_STAGES.filter(
+                          (stage) => stage.value !== item.status,
+                        ).map((stage) => (
+                          <option key={stage.value} value={stage.value}>
+                            {stage.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                    <select
-                      aria-label={`Change stage for ${item.title}`}
-                      disabled={isPending}
-                      value={item.status}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          item.id,
-                          e.target.value as ContentStatus,
-                        )
-                      }
-                      className="flex-1 md:flex-none rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800"
-                    >
-                      {PIPELINE_STAGES.map((stage) => (
-                        <option key={stage.value} value={stage.value}>
-                          Move to: {stage.label}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setEditingItem(item)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setEditingItem(item)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      aria-label={`Delete ${item.title}`}
-                      title="Delete item"
-                      onClick={() => {
-                        setErrorBanner(null);
-                        setConfirmDeleteIds([item.id]);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        aria-label={`Delete ${item.title}`}
+                        title="Delete item"
+                        onClick={() => {
+                          setErrorBanner(null);
+                          setConfirmDeleteIds([item.id]);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
