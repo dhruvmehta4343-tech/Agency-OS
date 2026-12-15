@@ -899,14 +899,14 @@ export function InternalTrackerBoard({
                         )}
 
                         {meta.edited_draft_url ? (
-                          <div className="inline-flex items-center rounded-lg border border-purple-200 bg-purple-50 overflow-hidden">
+                          <div className="inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 overflow-hidden">
                             <a
                               href={meta.edited_draft_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-purple-900 hover:bg-purple-100"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
                             >
-                              <Film className="h-3.5 w-3.5 text-purple-600" />
+                              <Film className="h-3.5 w-3.5 text-sky-600" />
                               Edited Draft
                               <ExternalLink className="h-3 w-3" />
                             </a>
@@ -920,7 +920,7 @@ export function InternalTrackerBoard({
                                 });
                                 setQuickLinkValue(meta.edited_draft_url ?? "");
                               }}
-                              className="border-l border-purple-200 px-2 py-1.5 text-purple-700 hover:bg-purple-100"
+                              className="border-l border-sky-200 px-2 py-1.5 text-sky-700 hover:bg-sky-100"
                             >
                               <Pencil className="h-3 w-3" />
                             </button>
@@ -935,9 +935,9 @@ export function InternalTrackerBoard({
                               });
                               setQuickLinkValue("");
                             }}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-purple-300 bg-purple-50/70 px-2.5 py-1.5 text-xs font-semibold text-purple-900 hover:bg-purple-100"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-sky-300 bg-sky-50/70 px-2.5 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100"
                           >
-                            <Film className="h-3.5 w-3.5 text-purple-600" />
+                            <Film className="h-3.5 w-3.5 text-sky-600" />
                             + Edited Draft (Drive)
                           </button>
                         )}
@@ -2228,7 +2228,7 @@ function ContentFormModal({
           <div
             className={`rounded-xl border p-3.5 space-y-3 ${
               status === "editing"
-                ? "border-purple-300 bg-purple-50/60"
+                ? "border-sky-300 bg-sky-50/60"
                 : "border-slate-200 bg-slate-50/50"
             }`}
           >
@@ -2237,7 +2237,7 @@ function ContentFormModal({
                 Editing & Delivery Links (Google Drive)
               </h3>
               {status === "editing" && (
-                <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
+                <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">
                   Active in Editing Stage
                 </span>
               )}
@@ -2288,7 +2288,7 @@ function ContentFormModal({
                       target="_blank"
                       rel="noreferrer"
                       title="Open Edited Draft Drive Link"
-                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:text-purple-700 shrink-0"
+                      className="rounded-lg border border-slate-300 bg-white p-1.5 text-slate-600 hover:text-sky-700 shrink-0"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>

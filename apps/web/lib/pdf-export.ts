@@ -113,7 +113,7 @@ export function exportScriptsToPDF(items: ContentItem[], brandName: string) {
     }
     .badge-approved { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
     .badge-shooting { background: #fff7ed; color: #9a3412; border-color: #fed7aa; }
-    .badge-editing { background: #faf5ff; color: #6b21a8; border-color: #e9d5ff; }
+    .badge-editing { background: #f0f9ff; color: #075985; border-color: #bae6fd; }
     .badge-client_review { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
     .badge-drafting { background: #fffbeb; color: #92400e; border-color: #fde68a; }
 

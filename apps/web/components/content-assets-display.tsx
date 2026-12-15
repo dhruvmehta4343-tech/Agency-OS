@@ -66,9 +66,9 @@ export function ContentAssetsDisplay({
               href={editedDraftUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-800 hover:bg-purple-100 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition"
             >
-              <Film className="h-3.5 w-3.5 text-purple-600" />
+              <Film className="h-3.5 w-3.5 text-sky-600" />
               Edited Draft (Drive)
               <ExternalLink className="h-3 w-3" />
             </a>

@@ -509,9 +509,9 @@ function CalendarDetailModal({
               </div>
             )}
 
-            <div className="rounded-xl border border-purple-200/80 bg-purple-50/50 p-3 space-y-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-700 flex items-center gap-1">
-                <Film className="h-3.5 w-3.5 text-purple-600" />
+            <div className="rounded-xl border border-sky-200/80 bg-sky-50/50 p-3 space-y-1">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-700 flex items-center gap-1">
+                <Film className="h-3.5 w-3.5 text-sky-600" />
                 Edited Draft
               </span>
               {meta.edited_draft_url ? (
@@ -519,7 +519,7 @@ function CalendarDetailModal({
                   href={meta.edited_draft_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-purple-900 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-900 hover:underline"
                 >
                   Open Edited Draft
                   <ExternalLink className="h-3 w-3" />
