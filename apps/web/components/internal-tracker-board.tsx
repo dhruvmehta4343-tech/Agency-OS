@@ -2071,7 +2071,7 @@ function ContentFormModal({
                     type="button"
                     disabled={aiCheckLoading}
                     onClick={() => void handleRunAiCheck()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50 transition"
                   >
                     {aiCheckLoading ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2099,10 +2099,10 @@ function ContentFormModal({
             )}
 
             {aiCheckResult && (
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-slate-800 space-y-3">
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs text-slate-800 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-bold text-indigo-950">
+                    <p className="font-bold text-sky-950">
                       AI Script Review (Review Before Applying)
                     </p>
                     <p className="text-slate-700 mt-0.5">
@@ -2149,7 +2149,7 @@ function ContentFormModal({
                   aiCheckResult.suggestions.caption ||
                   aiCheckResult.suggestions.visual_notes) && (
                   <div className="space-y-2 pt-1">
-                    <p className="font-semibold text-indigo-950">
+                    <p className="font-semibold text-sky-950">
                       Select suggested improvements to apply:
                     </p>
                     {(
@@ -2180,7 +2180,7 @@ function ContentFormModal({
                       .map((f) => (
                         <label
                           key={f.key}
-                          className="flex items-start gap-2 rounded-lg border border-indigo-200 bg-white p-2.5 cursor-pointer"
+                          className="flex items-start gap-2 rounded-lg border border-sky-200 bg-white p-2.5 cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -2191,7 +2191,7 @@ function ContentFormModal({
                                 [f.key]: e.target.checked,
                               }))
                             }
-                            className="mt-0.5 rounded border-indigo-300 text-indigo-600"
+                            className="mt-0.5 rounded border-sky-300 text-sky-600"
                           />
                           <div className="min-w-0">
                             <span className="font-semibold text-slate-900 block">
@@ -2217,7 +2217,7 @@ function ContentFormModal({
                   <button
                     type="button"
                     onClick={handleApplyAiSuggestions}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 font-semibold text-white hover:bg-indigo-500"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3.5 py-1.5 font-semibold text-white hover:bg-sky-500"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Apply Approved Changes

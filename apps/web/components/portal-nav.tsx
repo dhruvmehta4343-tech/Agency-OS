@@ -190,7 +190,7 @@ export function PortalNav({
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
-                    <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                    <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
                       {item.badge}
                     </span>
                   )}
@@ -281,7 +281,7 @@ export function PortalNav({
                 <Icon className="h-3.5 w-3.5" />
                 <span>{item.label}</span>
                 {item.badge !== undefined && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                  <span className="inline-flex items-center justify-center rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
                     {item.badge}
                   </span>
                 )}

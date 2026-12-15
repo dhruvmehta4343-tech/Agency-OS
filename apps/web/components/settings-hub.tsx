@@ -676,7 +676,7 @@ export function SettingsHub({
               type="button"
               disabled={trainingWebsite || !brandWebsite.trim()}
               onClick={() => void handleTrainFromWebsite()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/50 px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-50 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/50 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 disabled:opacity-50 transition"
             >
               {trainingWebsite ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

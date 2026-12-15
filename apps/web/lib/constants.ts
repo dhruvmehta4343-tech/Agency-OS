@@ -27,8 +27,8 @@ export const PIPELINE_STAGES: StageMeta[] = [
     value: "client_review",
     label: "Client Review",
     description: "Awaiting brand sign-off or revision notes",
-    badgeClass: "bg-indigo-50 text-indigo-800 border-indigo-200",
-    dotClass: "bg-indigo-500",
+    badgeClass: "bg-blue-50 text-blue-800 border-blue-200",
+    dotClass: "bg-blue-500",
   },
   {
     value: "approved",

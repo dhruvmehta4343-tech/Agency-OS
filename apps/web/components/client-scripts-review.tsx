@@ -100,7 +100,7 @@ export function ClientScriptsReview({
           onClick={() => setFilter("review")}
           className={`rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition ${
             filter === "review"
-              ? "border-accent-info bg-sky-50 text-sky-800 dark:border-accent-info dark:bg-sky-900/30 dark:text-sky-300"
+              ? "border-blue-500 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-900/30 dark:text-blue-300"
               : "border-border-subtle bg-card text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
           }`}
         >

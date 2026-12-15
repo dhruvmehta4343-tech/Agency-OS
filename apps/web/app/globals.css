@@ -216,22 +216,24 @@ html.dark {
   :where(html.dark) .text-sky-600:not([class*="dark:text-"]),
   :where(html.dark) .text-sky-700:not([class*="dark:text-"]),
   :where(html.dark) .text-sky-800:not([class*="dark:text-"]),
-  :where(html.dark) .text-sky-900:not([class*="dark:text-"]) {
+  :where(html.dark) .text-sky-900:not([class*="dark:text-"]),
+  :where(html.dark) .text-sky-950:not([class*="dark:text-"]) {
     color: #7dd3fc;
   }
+  :where(html.dark) .bg-sky-50\/70:not([class*="dark:bg-"]) {
+    background-color: rgba(12, 74, 110, 0.45);
+  }
 
-  :where(html.dark) .bg-indigo-50:not([class*="dark:bg-"]),
-  :where(html.dark) .bg-indigo-50\/70:not([class*="dark:bg-"]) {
-    background-color: rgba(49, 46, 129, 0.45);
+  :where(html.dark) .bg-blue-50:not([class*="dark:bg-"]) {
+    background-color: rgba(30, 58, 138, 0.45);
   }
-  :where(html.dark) .border-indigo-200:not([class*="dark:border-"]) {
-    border-color: rgba(99, 102, 241, 0.4);
+  :where(html.dark) .border-blue-200:not([class*="dark:border-"]) {
+    border-color: rgba(59, 130, 246, 0.4);
   }
-  :where(html.dark) .text-indigo-700:not([class*="dark:text-"]),
-  :where(html.dark) .text-indigo-800:not([class*="dark:text-"]),
-  :where(html.dark) .text-indigo-900:not([class*="dark:text-"]),
-  :where(html.dark) .text-indigo-950:not([class*="dark:text-"]) {
-    color: #c7d2fe;
+  :where(html.dark) .text-blue-800:not([class*="dark:text-"]),
+  :where(html.dark) .text-blue-900:not([class*="dark:text-"]),
+  :where(html.dark) .text-blue-950:not([class*="dark:text-"]) {
+    color: #93c5fd;
   }
 
 }
