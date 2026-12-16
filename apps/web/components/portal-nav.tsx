@@ -115,11 +115,12 @@ export function PortalNav({
       {isAgencyPreview && (
         <div className="bg-slate-900 text-slate-100 text-xs px-4 py-1.5 flex items-center justify-center gap-3">
           <span>
-            Agency Preview Mode — Viewing <strong>{brand.name}</strong> Client
+            Agency Preview Mode - Viewing <strong>{brand.name}</strong> Client
             Portal
           </span>
           <Link
             href={`/${brand.slug}/tracker`}
+            prefetch={false}
             className="inline-flex items-center gap-1 text-emerald-300 hover:text-emerald-200 font-medium underline"
           >
             <ArrowLeft className="h-3 w-3" />
@@ -143,6 +144,7 @@ export function PortalNav({
         <div className="flex h-16 min-w-0 items-center justify-between gap-2 lg:gap-3 xl:gap-4">
           <Link
             href={`/portal/${brand.slug}/scripts`}
+            prefetch={false}
             className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             {brand.logo_url ? (
@@ -173,6 +175,12 @@ export function PortalNav({
             gets tight (lg–xl) the box can be allocated less space and the row
             scrolls internally instead of clipping over the account cluster.
           */}
+          {/*
+            prefetch={false}: every portal page is force-dynamic and its render is
+            ~7 sequential Supabase round-trips (~2-5s). The default prefetch fires a
+            full render per link the moment the header mounts, so loading one page
+            silently costs six more renders that compete with the page being read.
+          */}
           <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1 min-w-0 overflow-x-auto no-scrollbar">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -181,7 +189,8 @@ export function PortalNav({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 xl:gap-2 rounded-lg px-2 xl:px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                  prefetch={false}
+                  className={`inline-flex items-center gap-1.5 xl:gap-2 rounded-lg px-2 xl:px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
                     isActive
                       ? "bg-emerald-50 text-emerald-800"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -217,10 +226,10 @@ export function PortalNav({
                 onClick={handleCornerGoogleSignIn}
                 title="Optional: Sign in with your Google account"
                 aria-label="Sign in with Google"
-                className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 {isGoogleLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                 ) : (
                   <Globe className="h-3.5 w-3.5 text-emerald-700" />
                 )}
@@ -232,7 +241,8 @@ export function PortalNav({
             {!isAgencyPreview && (
               <Link
                 href={`/login?mode=internal&next=${encodeURIComponent(`/${brand.slug}/tracker`)}`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 shadow-xs transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                prefetch={false}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 shadow-xs transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
               >
                 <LogIn className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden 2xl:inline">Login as Internal User</span>
@@ -245,7 +255,7 @@ export function PortalNav({
               onClick={() => setMoreOpen(true)}
               aria-label="Account and sign-in options"
               title="Account and sign-in options"
-              className="inline-flex items-center rounded-lg border border-slate-200 px-2 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="inline-flex items-center rounded-lg border border-slate-200 px-2 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               <MoreHorizontal className="h-4 w-4" />
             </button>
@@ -255,7 +265,7 @@ export function PortalNav({
                 type="submit"
                 title="Sign out"
                 aria-label="Sign out"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
                 <LogOut className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden xl:inline">Sign out</span>
@@ -272,7 +282,8 @@ export function PortalNav({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                prefetch={false}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition active:scale-[0.99] ${
                   isActive
                     ? "bg-emerald-50 text-emerald-800"
                     : "text-slate-600 hover:bg-slate-100"
@@ -307,14 +318,14 @@ export function PortalNav({
                 {userEmail}
               </span>
             </div>
-            <span className="mt-1 inline-block text-[11px] uppercase tracking-wider font-semibold text-emerald-700">
+            <span className="mt-1 inline-block text-[11px] font-semibold text-emerald-700">
               Client · {brand.name}
             </span>
           </div>
 
           {!isAgencyPreview && isDefaultBetaClient && (
             <div>
-              <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 mb-2">
+              <p className="text-[11px] font-semibold text-slate-500 mb-2">
                 Google
               </p>
               <button
@@ -324,10 +335,10 @@ export function PortalNav({
                   setMoreOpen(false);
                   void handleCornerGoogleSignIn();
                 }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 {isGoogleLoading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                 ) : (
                   <Globe className="h-3.5 w-3.5 text-emerald-700" />
                 )}
@@ -338,13 +349,14 @@ export function PortalNav({
 
           {!isAgencyPreview && (
             <div>
-              <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-500 mb-2">
+              <p className="text-[11px] font-semibold text-slate-500 mb-2">
                 TAThouse team
               </p>
               <Link
                 href={`/login?mode=internal&next=${encodeURIComponent(`/${brand.slug}/tracker`)}`}
+                prefetch={false}
                 onClick={() => setMoreOpen(false)}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 shadow-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 shadow-xs transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
               >
                 <LogIn className="h-4 w-4 shrink-0" />
                 Login as Internal User
@@ -355,7 +367,7 @@ export function PortalNav({
           <form action="/auth/signout" method="post">
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
               <LogOut className="h-4 w-4 shrink-0" />
               Sign out

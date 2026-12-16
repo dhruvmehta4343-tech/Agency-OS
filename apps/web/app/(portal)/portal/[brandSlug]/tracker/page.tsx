@@ -38,9 +38,9 @@ export default async function ClientTrackerPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {brand.name} — Live Production Progress
+          {brand.name} - Live Production Progress
         </h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <p className="text-sm text-ink-muted">
           Real-time read-only status across drafting, approval, shoot, edit,
           and scheduled publishing.
         </p>
@@ -57,7 +57,7 @@ export default async function ClientTrackerPage({
                 <span className={`h-2 w-2 rounded-full ${stage.dotClass}`} />
                 <span className="text-lg font-bold text-foreground">{count}</span>
               </div>
-              <div className="mt-1 text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
+              <div className="mt-1 text-xs font-medium text-ink-secondary truncate">
                 {stage.label}
               </div>
             </Card>
@@ -67,10 +67,10 @@ export default async function ClientTrackerPage({
 
       {safeItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border-subtle bg-card p-12 text-center">
-          <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+          <p className="text-sm font-medium text-ink-secondary">
             No items in active production yet.
           </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+          <p className="mt-1 text-xs text-ink-muted">
             Approved and in-progress deliverables for {brand.name} will appear
             here automatically.
           </p>
@@ -91,11 +91,11 @@ export default async function ClientTrackerPage({
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={item.status} />
-                    <span className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-ink-secondary">
                       {getPlatformLabel(item.platform)}
                     </span>
                     {item.scheduled_date && (
-                      <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1 text-xs text-ink-muted">
                         <Calendar className="h-3.5 w-3.5" />
                         {item.scheduled_date}
                       </span>
@@ -113,7 +113,7 @@ export default async function ClientTrackerPage({
                     {item.title}
                   </h2>
                   {item.hook && (
-                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">
+                    <p className="text-xs text-ink-muted line-clamp-1">
                       {item.hook}
                     </p>
                   )}
@@ -125,7 +125,7 @@ export default async function ClientTrackerPage({
                       href={meta.edited_draft_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 active:bg-sky-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                     >
                       <Film className="h-3.5 w-3.5" />
                       Edited Draft
@@ -137,7 +137,7 @@ export default async function ClientTrackerPage({
                       href={item.published_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 active:bg-emerald-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                     >
                       View Post
                       <ExternalLink className="h-3.5 w-3.5" />

@@ -32,26 +32,27 @@ export const getSessionContext = cache(
       return null;
     }
 
-    const { data: profile } = await supabase
+    // profiles.brand_id is a FK to brands, so PostgREST can embed the home brand in
+    // the same request. Two sequential round-trips here cost ~600ms of Supabase RTT
+    // on every portal render.
+    const { data: row } = await supabase
       .from("profiles")
-      .select("*")
+      .select("*, brands ( * )")
       .eq("id", user.id)
-      .maybeSingle<Profile>();
+      .maybeSingle<Profile & { brands: Brand | null }>();
 
+    let profile: Profile | null = null;
     let homeBrand: Brand | null = null;
-    if (profile?.brand_id) {
-      const { data: brand } = await supabase
-        .from("brands")
-        .select("*")
-        .eq("id", profile.brand_id)
-        .maybeSingle<Brand>();
-      homeBrand = brand ?? null;
+    if (row) {
+      const { brands, ...rest } = row;
+      profile = rest;
+      homeBrand = brands;
     }
 
     return {
       userId: user.id,
       email: user.email ?? profile?.email ?? "",
-      profile: profile ?? null,
+      profile,
       homeBrand,
     };
   },
@@ -182,59 +183,65 @@ export async function requireAgencyAccess(brandSlug: string): Promise<{
   };
 }
 
-export async function requireClientPortalAccess(brandSlug: string): Promise<{
-  context: SessionContext;
-  brand: Brand;
-  isAgencyPreview: boolean;
-}> {
-  const context = await getSessionContext();
-  if (!context) {
-    const hasBetaClient = Boolean(
-      process.env.BETA_CLIENT_EMAIL?.trim() &&
-        process.env.BETA_CLIENT_PASSWORD?.trim(),
-    );
-    if (hasBetaClient && brandSlug === getDefaultBrandSlug()) {
-      redirect(
-        `/api/auth/client-entry?next=${encodeURIComponent(`/portal/${brandSlug}/scripts`)}`,
+export const requireClientPortalAccess = cache(
+  async (brandSlug: string): Promise<{
+    context: SessionContext;
+    brand: Brand;
+    isAgencyPreview: boolean;
+  }> => {
+    const context = await getSessionContext();
+    if (!context) {
+      const hasBetaClient = Boolean(
+        process.env.BETA_CLIENT_EMAIL?.trim() &&
+          process.env.BETA_CLIENT_PASSWORD?.trim(),
       );
+      if (hasBetaClient && brandSlug === getDefaultBrandSlug()) {
+        redirect(
+          `/api/auth/client-entry?next=${encodeURIComponent(`/portal/${brandSlug}/scripts`)}`,
+        );
+      }
+      redirect("/login");
     }
-    redirect("/login");
-  }
 
-  if (!context.profile) {
-    redirect("/login?error=missing_profile");
-  }
+    if (!context.profile) {
+      redirect("/login?error=missing_profile");
+    }
 
-  const supabase = await createClient();
-  const { data: requestedBrand } = await supabase
-    .from("brands")
-    .select("*")
-    .eq("slug", brandSlug)
-    .maybeSingle<Brand>();
+    if (!isAgencyRole(context.profile.role)) {
+      // Strict multi-tenant isolation for client users. brands.slug is UNIQUE and
+      // homeBrand was already loaded from profile.brand_id, so a slug that is not
+      // the home brand's belongs to another tenant (or does not exist) — both mean
+      // the same redirect the extra lookup would have produced, without the round-trip.
+      if (!context.profile.brand_id || !context.homeBrand) {
+        redirect("/login?error=missing_brand");
+      }
 
-  if (isAgencyRole(context.profile.role)) {
+      if (brandSlug !== context.homeBrand.slug) {
+        redirect(`/portal/${context.homeBrand.slug}/scripts`);
+      }
+
+      return {
+        context,
+        brand: context.homeBrand,
+        isAgencyPreview: false,
+      };
+    }
+
+    const supabase = await createClient();
+    const { data: requestedBrand } = await supabase
+      .from("brands")
+      .select("*")
+      .eq("slug", brandSlug)
+      .maybeSingle<Brand>();
+
     if (!requestedBrand) {
       redirect(`/${getDefaultBrandSlug()}/tracker`);
     }
+
     return {
       context,
       brand: requestedBrand,
       isAgencyPreview: true,
     };
-  }
-
-  // Strict multi-tenant isolation for client users: must match profile.brand_id.
-  if (!context.profile.brand_id || !context.homeBrand) {
-    redirect("/login?error=missing_brand");
-  }
-
-  if (!requestedBrand || requestedBrand.id !== context.profile.brand_id) {
-    redirect(`/portal/${context.homeBrand.slug}/scripts`);
-  }
-
-  return {
-    context,
-    brand: context.homeBrand,
-    isAgencyPreview: false,
-  };
-}
+  },
+);

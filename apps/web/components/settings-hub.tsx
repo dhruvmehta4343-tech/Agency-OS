@@ -387,7 +387,7 @@ export function SettingsHub({
       setNotice(
         data?.appliedImmediately
           ? "Role updated immediately for existing user."
-          : "User invited — role applies automatically on their Google Sign-In.",
+          : "User invited - role applies automatically on their Google Sign-In.",
       );
       await loadAdminUsers();
     } finally {
@@ -450,7 +450,7 @@ export function SettingsHub({
             {!brand && <TAThouseLogo variant="adaptive" size="md" />}
             <div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                {brand ? `${brand.name} — Settings` : "TAThouse Platform Settings"}
+                {brand ? `${brand.name} - Settings` : "TAThouse Platform Settings"}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
                 Configure personal appearance, brand AI cadence, Workspace integrations, and security access.
@@ -594,7 +594,7 @@ export function SettingsHub({
               onClick={() => void saveUserPreferences()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
             >
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Save className="h-3.5 w-3.5" />}
               Save Preferences
             </button>
           </div>
@@ -679,7 +679,7 @@ export function SettingsHub({
               className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/50 px-3.5 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 disabled:opacity-50 transition"
             >
               {trainingWebsite ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" />
               )}
@@ -694,7 +694,7 @@ export function SettingsHub({
               onClick={() => void saveBrandAndAISettings()}
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
             >
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Save className="h-3.5 w-3.5" />}
               Save Brand Details
             </button>
           </div>
@@ -820,7 +820,7 @@ export function SettingsHub({
               {isAdmin && (
                 <>
                   <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                       Admin Controls
                     </p>
                     <label className="flex items-center gap-2.5 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
@@ -840,7 +840,7 @@ export function SettingsHub({
                         onChange={(e) => setClientAutoGen(e.target.checked)}
                         className="rounded border-slate-300 text-emerald-600"
                       />
-                      Unlock Client AI Cadence &amp; Auto-Generation Settings (enable after beta)
+                      Unlock Client AI Cadence and Auto-Generation Settings (enable after beta)
                     </label>
                   </div>
                 </>
@@ -856,7 +856,7 @@ export function SettingsHub({
                 onClick={() => void saveBrandAndAISettings()}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
               >
-                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Save className="h-3.5 w-3.5" />}
                 Save AI Settings
               </button>
             </div>
@@ -999,7 +999,7 @@ export function SettingsHub({
             <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
               {usersLoading ? (
                 <div className="p-4 text-center text-xs text-slate-400">
-                  Loading users...
+                  Loading users…
                 </div>
               ) : (
                 profiles.map((p) => {

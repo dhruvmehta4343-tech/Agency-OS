@@ -156,7 +156,7 @@ export function ContentLibraryView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-            {brandName} — Content Library
+            {brandName} - Content Library
           </h1>
           <p className="text-sm text-slate-600">
             Searchable archive of published Reels, edited Drive drafts, winning
@@ -385,7 +385,7 @@ export function ContentLibraryView({
                         }
                         className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
                       >
-                        <option value="">Set Pillar...</option>
+                        <option value="">Set Pillar…</option>
                         {brandPillars.map((p) => (
                           <option key={p} value={p}>
                             {p}

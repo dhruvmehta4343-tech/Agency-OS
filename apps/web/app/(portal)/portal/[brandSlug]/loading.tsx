@@ -1,6 +1,6 @@
 export default function PortalLoading() {
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-6 animate-pulse motion-reduce:animate-none">
       <div className="space-y-2">
         <div className="h-7 w-60 rounded-lg bg-slate-200" />
         <div className="h-4 w-80 max-w-full rounded-md bg-slate-200/80" />

@@ -30,7 +30,7 @@ export default async function ClientPortalLayout({
     .eq("status", "client_review");
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
       <PortalNav
         brand={brand}
         userEmail={context.email}
@@ -40,11 +40,11 @@ export default async function ClientPortalLayout({
       <main className="flex-1 mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-6">
         {children}
       </main>
-      <footer className="border-t border-slate-200/70 dark:border-slate-800/80 py-4 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl flex items-center justify-center sm:justify-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="border-t border-border-subtle py-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl flex items-center justify-center sm:justify-start gap-2 text-xs text-ink-muted">
           <span>Powered by</span>
           <TAThouseLogo variant="adaptive" size="xs" />
-          <span className="font-semibold text-slate-700 dark:text-slate-300">
+          <span className="font-semibold text-foreground">
             TAThouse
           </span>
         </div>

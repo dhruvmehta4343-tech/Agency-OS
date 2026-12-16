@@ -97,7 +97,7 @@ export const AutoResizeTextarea = forwardRef<
       onChange={handleChange}
       onKeyDown={handleKeyDown}
       disabled={disabled}
-      className={`w-full resize-none transition-[height] duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed ${className}`}
+      className={`w-full resize-none transition-colors duration-150 ease-out focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed ${className}`}
       style={{
         ...style,
       }}

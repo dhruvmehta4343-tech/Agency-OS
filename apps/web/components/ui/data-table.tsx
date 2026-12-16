@@ -42,7 +42,7 @@ export function DataTable<T>({
               <th
                 key={col.key}
                 scope="col"
-                className={`px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 ${col.headerClassName ?? ""}`}
+                className={`px-3 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 ${col.headerClassName ?? ""}`}
               >
                 {col.header}
               </th>

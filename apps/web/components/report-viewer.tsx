@@ -76,7 +76,7 @@ export function ReportCard({
               key={key}
               className="rounded-lg bg-white border border-slate-200/80 px-3 py-2 min-w-0"
             >
-              <div className="text-[11px] uppercase tracking-wider text-slate-500 truncate">
+              <div className="text-[11px] text-slate-500 truncate">
                 {key.replace(/_/g, " ")}
               </div>
               <div className="text-sm sm:text-base font-semibold text-slate-900 mt-0.5 break-words">

@@ -29,21 +29,21 @@ export default async function ClientReportsPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          {brand.name} — Performance & Research Reports
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          {brand.name} - Performance & Research Reports
         </h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-muted">
           Weekly social analytics, audience research summaries, and campaign
           insights prepared for {brand.name}.
         </p>
       </div>
 
       {visibleReports.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-sm font-medium text-slate-800">
+        <div className="rounded-2xl border border-dashed border-border-strong bg-card p-12 text-center">
+          <p className="text-sm font-medium text-ink-secondary">
             No client reports shared yet.
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-ink-muted mt-1">
             Weekly performance and research digests will appear here once
             published.
           </p>
