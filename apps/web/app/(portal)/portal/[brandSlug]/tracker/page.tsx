@@ -125,7 +125,7 @@ export default async function ClientTrackerPage({
                       href={meta.edited_draft_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 active:bg-sky-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-stage-border-info bg-stage-surface-info px-3 py-1.5 text-xs font-semibold text-stage-ink-info hover:bg-stage-surface-info-strong active:bg-stage-border-info transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-info"
                     >
                       <Film className="h-3.5 w-3.5" />
                       Edited Draft
@@ -137,7 +137,7 @@ export default async function ClientTrackerPage({
                       href={item.published_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 active:bg-emerald-200 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-stage-border-success bg-stage-surface-success px-3 py-1.5 text-xs font-semibold text-stage-ink-success hover:bg-stage-surface-success-strong active:bg-stage-border-success transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-success"
                     >
                       View Post
                       <ExternalLink className="h-3.5 w-3.5" />

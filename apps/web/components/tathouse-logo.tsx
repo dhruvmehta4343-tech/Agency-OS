@@ -1,6 +1,6 @@
 import React from "react";
 
-export type TAThouseLogoVariant = "badge" | "purple" | "mono" | "adaptive";
+export type TAThouseLogoVariant = "badge" | "mark" | "mono" | "adaptive";
 export type TAThouseLogoSize = "xs" | "sm" | "md" | "lg";
 
 interface TAThouseLogoProps {
@@ -35,7 +35,7 @@ export function TAThouseLogo({
   if (variant === "badge") {
     return (
       <span
-        className={`inline-flex shrink-0 aspect-square overflow-hidden bg-[#fcce16] ring-1 ring-black/10 dark:ring-white/15 shadow-xs ${BADGE_RADIUS[size]} ${sizeClass} ${className}`}
+        className={`inline-flex shrink-0 aspect-square overflow-hidden bg-brand-gold ring-1 ring-black/10 dark:ring-white/15 shadow-xs ${BADGE_RADIUS[size]} ${sizeClass} ${className}`}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -47,11 +47,11 @@ export function TAThouseLogo({
     );
   }
 
-  if (variant === "purple") {
+  if (variant === "mark") {
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
       <img
-        src="/logos/tathouse-purple.svg"
+        src="/logos/tathouse-mark.svg"
         alt={alt}
         className={`shrink-0 aspect-square object-contain ${sizeClass} ${className}`}
       />
@@ -69,12 +69,12 @@ export function TAThouseLogo({
     );
   }
 
-  // Adaptive: deep purple on light surfaces, crisp white mono on dark surfaces
+  // Adaptive: brand mark on light surfaces, crisp white mono on dark surfaces
   return (
     <span className={`inline-flex shrink-0 aspect-square ${sizeClass} ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/logos/tathouse-purple.svg"
+        src="/logos/tathouse-mark.svg"
         alt={alt}
         className="h-full w-full object-contain dark:hidden"
       />

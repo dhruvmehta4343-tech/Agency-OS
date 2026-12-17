@@ -179,7 +179,7 @@ export function ClientScriptsReview({
                           type="button"
                           disabled={isPending}
                           onClick={() => handleApprove(item.id)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 transition dark:bg-emerald-500 dark:hover:bg-emerald-400"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-stage-solid-brand px-3.5 py-2 text-xs font-semibold text-stage-badge-ink hover:bg-stage-solid-brand-strong disabled:opacity-50 transition"
                         >
                           {isPending ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />

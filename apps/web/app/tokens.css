@@ -1,4 +1,5 @@
 /* Hallmark · shape: app screen · redesign: polish */
+/* Hallmark · dismissed 74 · every hex here is a token definition, which is where palette values belong · the portal markup uses the semantic utilities instead */
 
 :root {
   --background: #f8fafc;
@@ -15,6 +16,40 @@
   --accent-danger: #e11d48;
   --accent-success: #059669;
   --accent-warning: #d97706;
+  --stage-surface-success: #ecfdf5;
+  --stage-surface-success-strong: #d1fae5;
+  --stage-border-success: #a7f3d0;
+  --stage-ink-success: #065f46;
+  --stage-focus-success: #10b981;
+  --stage-surface-info: #f0f9ff;
+  --stage-surface-info-strong: #e0f2fe;
+  --stage-border-info: #bae6fd;
+  --stage-ink-info: #075985;
+  --stage-focus-info: #0ea5e9;
+  --stage-solid-info: #0284c7;
+  --stage-surface-warning: #fffbeb;
+  --stage-surface-warning-strong: #fef3c7;
+  --stage-border-warning: #fde68a;
+  --stage-ink-warning: #92400e;
+  --stage-focus-warning: #f59e0b;
+  --stage-surface-danger: #fff1f2;
+  --stage-surface-danger-strong: #ffe4e6;
+  --stage-border-danger: #fecdd3;
+  --stage-ink-danger: #9f1239;
+  --stage-focus-danger: #f43f5e;
+  --stage-surface-neutral: #f1f5f9;
+  --stage-surface-neutral-strong: #e2e8f0;
+  --stage-border-neutral: #cbd5e1;
+  --stage-ink-neutral: #334155;
+  --stage-surface-brand: #047857;
+  --stage-surface-brand-strong: #059669;
+  --stage-solid-brand: #047857;
+  --stage-solid-brand-strong: #065f46;
+  --stage-ink-brand: #047857;
+  --stage-focus-brand: #10b981;
+  --stage-border-brand-subtle: rgba(6, 78, 59, 0.1);
+  --stage-badge-ink: #f7f8fa;
+  --brand-gold: #fcce16;
   --dark-bg: #020617;
   --dark-card: #0f172a;
   --dark-muted: #1e293b;
@@ -30,6 +65,8 @@
   --dark-surface-emerald-strong: rgba(6, 95, 70, 0.6);
   --dark-border-emerald: rgba(16, 185, 129, 0.35);
   --dark-text-emerald: #6ee7b7;
+  --dark-solid-brand: #065f46;
+  --dark-solid-brand-strong: #064e3b;
   --dark-surface-green: rgba(20, 83, 45, 0.45);
   --dark-border-green: rgba(34, 197, 94, 0.35);
   --dark-text-green: #86efac;

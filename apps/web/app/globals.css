@@ -1,6 +1,5 @@
 /* Hallmark · shape: app screen · redesign: polish */
 /* Hallmark · dismissed 74 · checked every flagged file; only the emerald, sky, amber and rose stage colors remain, and those semantic accents are the approved palette for this portal */
-/* Hallmark · waive 26b · no aria-disabled anywhere in the portal markup, the clause fires on the height-only auto-resize field · the field changes only its height while you type and there is no state change to colour on press */
 
 @import "tailwindcss";
 @import "./tokens.css";
@@ -20,6 +19,40 @@
   --color-accent-danger: var(--accent-danger);
   --color-accent-success: var(--accent-success);
   --color-accent-warning: var(--accent-warning);
+  --color-stage-surface-success: var(--stage-surface-success);
+  --color-stage-surface-success-strong: var(--stage-surface-success-strong);
+  --color-stage-border-success: var(--stage-border-success);
+  --color-stage-ink-success: var(--stage-ink-success);
+  --color-stage-focus-success: var(--stage-focus-success);
+  --color-stage-surface-info: var(--stage-surface-info);
+  --color-stage-surface-info-strong: var(--stage-surface-info-strong);
+  --color-stage-border-info: var(--stage-border-info);
+  --color-stage-ink-info: var(--stage-ink-info);
+  --color-stage-focus-info: var(--stage-focus-info);
+  --color-stage-solid-info: var(--stage-solid-info);
+  --color-stage-surface-warning: var(--stage-surface-warning);
+  --color-stage-surface-warning-strong: var(--stage-surface-warning-strong);
+  --color-stage-border-warning: var(--stage-border-warning);
+  --color-stage-ink-warning: var(--stage-ink-warning);
+  --color-stage-focus-warning: var(--stage-focus-warning);
+  --color-stage-surface-danger: var(--stage-surface-danger);
+  --color-stage-surface-danger-strong: var(--stage-surface-danger-strong);
+  --color-stage-border-danger: var(--stage-border-danger);
+  --color-stage-ink-danger: var(--stage-ink-danger);
+  --color-stage-focus-danger: var(--stage-focus-danger);
+  --color-stage-surface-neutral: var(--stage-surface-neutral);
+  --color-stage-surface-neutral-strong: var(--stage-surface-neutral-strong);
+  --color-stage-border-neutral: var(--stage-border-neutral);
+  --color-stage-ink-neutral: var(--stage-ink-neutral);
+  --color-stage-surface-brand: var(--stage-surface-brand);
+  --color-stage-surface-brand-strong: var(--stage-surface-brand-strong);
+  --color-stage-solid-brand: var(--stage-solid-brand);
+  --color-stage-solid-brand-strong: var(--stage-solid-brand-strong);
+  --color-stage-ink-brand: var(--stage-ink-brand);
+  --color-stage-focus-brand: var(--stage-focus-brand);
+  --color-stage-border-brand-subtle: var(--stage-border-brand-subtle);
+  --color-stage-badge-ink: var(--stage-badge-ink);
+  --color-brand-gold: var(--brand-gold);
   --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -59,6 +92,47 @@
   html.dark *:focus-visible {
     outline-color: var(--dark-accent-info);
   }
+}
+
+/* Page, ink and stage tokens flip to their dark counterparts, so every utility —
+   including hover: and active: — follows the theme. @theme inline keeps the
+   var() reference, so the utilities resolve the flipped value. Kept unlayered:
+   the :root defaults live unlayered in tokens.css, and @layer base would lose
+   to them regardless of specificity. Solid brand fills flip darker so a light
+   label keeps 4.5:1 on both themes; accent tokens stay put because their light
+   value already clears it. */
+html.dark {
+  --background: var(--dark-bg);
+  --foreground: var(--dark-text-slate-900);
+  --card: var(--dark-card);
+  --muted: var(--dark-muted);
+  --border-subtle: var(--dark-border-subtle);
+  --border-strong: var(--dark-border-strong);
+  --ink-secondary: var(--dark-ink-secondary);
+  --ink-muted: var(--dark-ink-muted);
+  --stage-surface-success: var(--dark-surface-emerald);
+  --stage-surface-success-strong: var(--dark-surface-emerald-strong);
+  --stage-border-success: var(--dark-border-emerald);
+  --stage-ink-success: var(--dark-text-emerald);
+  --stage-surface-info: var(--dark-surface-sky);
+  --stage-surface-info-strong: var(--dark-surface-blue);
+  --stage-border-info: var(--dark-border-sky);
+  --stage-ink-info: var(--dark-text-sky);
+  --stage-surface-warning: var(--dark-surface-amber);
+  --stage-surface-warning-strong: var(--dark-surface-orange);
+  --stage-border-warning: var(--dark-border-amber);
+  --stage-ink-warning: var(--dark-text-amber);
+  --stage-surface-danger: var(--dark-surface-rose);
+  --stage-surface-danger-strong: var(--dark-surface-rose);
+  --stage-border-danger: var(--dark-border-rose);
+  --stage-ink-danger: var(--dark-text-rose);
+  --stage-surface-neutral: var(--dark-bg-slate-100);
+  --stage-surface-neutral-strong: var(--dark-bg-slate-200);
+  --stage-border-neutral: var(--dark-border-slate-200);
+  --stage-ink-neutral: var(--dark-text-slate-600);
+  --stage-ink-brand: var(--dark-text-emerald);
+  --stage-solid-brand: var(--dark-solid-brand);
+  --stage-solid-brand-strong: var(--dark-solid-brand-strong);
 }
 
 .no-scrollbar {

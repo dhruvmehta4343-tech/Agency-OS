@@ -111,7 +111,7 @@ export function PortalNav({
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-emerald-900/10 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-stage-border-brand-subtle dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
       {isAgencyPreview && (
         <div className="bg-slate-900 text-slate-100 text-xs px-4 py-1.5 flex items-center justify-center gap-3">
           <span>
@@ -130,7 +130,7 @@ export function PortalNav({
       )}
 
       {googleError && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-center text-xs text-amber-900">
+        <div className="bg-stage-surface-warning border-b border-stage-border-warning px-4 py-1.5 text-center text-xs text-stage-ink-warning">
           Google Sign-In note: {googleError}
         </div>
       )}
@@ -145,7 +145,7 @@ export function PortalNav({
           <Link
             href={`/portal/${brand.slug}/scripts`}
             prefetch={false}
-            className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            className="flex items-center gap-2.5 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-brand"
           >
             {brand.logo_url ? (
               /* eslint-disable-next-line @next/next/no-img-element */
@@ -155,7 +155,7 @@ export function PortalNav({
                 className="h-9 w-9 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-white shrink-0"
               />
             ) : (
-              <div className="h-9 w-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+              <div className="h-9 w-9 rounded-xl bg-stage-surface-brand text-stage-badge-ink flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
                 {brand.name.slice(0, 2).toUpperCase()}
               </div>
             )}
@@ -163,7 +163,7 @@ export function PortalNav({
               <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 block leading-none whitespace-nowrap">
                 {brand.name}
               </span>
-              <span className="text-[11px] text-emerald-700 font-medium inline-flex items-center gap-1 mt-0.5 whitespace-nowrap">
+              <span className="text-[11px] text-stage-ink-brand font-medium inline-flex items-center gap-1 mt-0.5 whitespace-nowrap">
                 <ShieldCheck className="h-3 w-3 shrink-0" />
                 <span className="hidden sm:inline">TAThouse Portal</span>
               </span>
@@ -190,16 +190,16 @@ export function PortalNav({
                   key={item.href}
                   href={item.href}
                   prefetch={false}
-                  className={`inline-flex items-center gap-1.5 xl:gap-2 rounded-lg px-2 xl:px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+                  className={`inline-flex items-center gap-1.5 xl:gap-2 rounded-lg px-2 xl:px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-brand ${
                     isActive
-                      ? "bg-emerald-50 text-emerald-800"
+                      ? "bg-stage-surface-success text-stage-ink-success"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
-                    <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                    <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-stage-solid-info px-1.5 py-0.5 text-[10px] font-bold text-stage-badge-ink leading-none">
                       {item.badge}
                     </span>
                   )}
@@ -226,12 +226,12 @@ export function PortalNav({
                 onClick={handleCornerGoogleSignIn}
                 title="Optional: Sign in with your Google account"
                 aria-label="Sign in with Google"
-                className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-brand"
               >
                 {isGoogleLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                 ) : (
-                  <Globe className="h-3.5 w-3.5 text-emerald-700" />
+                  <Globe className="h-3.5 w-3.5 text-stage-ink-brand" />
                 )}
                 {/* Icon-only in the header: this row has one fixed budget at every
                     width >= 1280, and the drawer carries the labelled version. */}
@@ -242,7 +242,7 @@ export function PortalNav({
               <Link
                 href={`/login?mode=internal&next=${encodeURIComponent(`/${brand.slug}/tracker`)}`}
                 prefetch={false}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-emerald-500 shadow-xs transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-stage-solid-brand px-2.5 py-1.5 text-xs font-semibold text-stage-badge-ink hover:bg-stage-solid-brand-strong shadow-xs transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-brand focus-visible:ring-offset-2"
               >
                 <LogIn className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden 2xl:inline">Login as Internal User</span>
@@ -255,7 +255,7 @@ export function PortalNav({
               onClick={() => setMoreOpen(true)}
               aria-label="Account and sign-in options"
               title="Account and sign-in options"
-              className="inline-flex items-center rounded-lg border border-slate-200 px-2 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              className="inline-flex items-center rounded-lg border border-slate-200 px-2 py-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-brand"
             >
               <MoreHorizontal className="h-4 w-4" />
             </button>
@@ -265,7 +265,7 @@ export function PortalNav({
                 type="submit"
                 title="Sign out"
                 aria-label="Sign out"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-danger"
               >
                 <LogOut className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden xl:inline">Sign out</span>
@@ -285,14 +285,14 @@ export function PortalNav({
                 prefetch={false}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition active:scale-[0.99] ${
                   isActive
-                    ? "bg-emerald-50 text-emerald-800"
+                    ? "bg-stage-surface-success text-stage-ink-success"
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{item.label}</span>
                 {item.badge !== undefined && (
-                  <span className="inline-flex items-center justify-center rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                  <span className="inline-flex items-center justify-center rounded-full bg-stage-solid-info px-1.5 py-0.5 text-[10px] font-bold text-stage-badge-ink leading-none">
                     {item.badge}
                   </span>
                 )}
@@ -318,7 +318,7 @@ export function PortalNav({
                 {userEmail}
               </span>
             </div>
-            <span className="mt-1 inline-block text-[11px] font-semibold text-emerald-700">
+            <span className="mt-1 inline-block text-[11px] font-semibold text-stage-ink-brand">
               Client · {brand.name}
             </span>
           </div>
@@ -335,12 +335,12 @@ export function PortalNav({
                   setMoreOpen(false);
                   void handleCornerGoogleSignIn();
                 }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-brand"
               >
                 {isGoogleLoading ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                 ) : (
-                  <Globe className="h-3.5 w-3.5 text-emerald-700" />
+                  <Globe className="h-3.5 w-3.5 text-stage-ink-brand" />
                 )}
                 Sign in with Google
               </button>
@@ -356,7 +356,7 @@ export function PortalNav({
                 href={`/login?mode=internal&next=${encodeURIComponent(`/${brand.slug}/tracker`)}`}
                 prefetch={false}
                 onClick={() => setMoreOpen(false)}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 shadow-xs transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800 shadow-xs transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-brand focus-visible:ring-offset-2"
               >
                 <LogIn className="h-4 w-4 shrink-0" />
                 Login as Internal User
@@ -367,7 +367,7 @@ export function PortalNav({
           <form action="/auth/signout" method="post">
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-focus-danger"
             >
               <LogOut className="h-4 w-4 shrink-0" />
               Sign out
